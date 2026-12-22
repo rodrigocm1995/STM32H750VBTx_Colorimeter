@@ -66,3 +66,6 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
     # Add user defined libraries
 )
+
+set(ENABLE_PRINTF_FLOAT ON)
+include(D:/STM32_Projects/stm32_helper.cmake)

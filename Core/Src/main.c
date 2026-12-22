@@ -18,10 +18,17 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "dma.h"
+#include "i2c.h"
+#include "quadspi.h"
+#include "spi.h"
+#include "usart.h"
+#include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "console_uart.h"
+#include "w25q64_qspi.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -41,27 +48,15 @@
 
 /* Private variables ---------------------------------------------------------*/
 
-I2C_HandleTypeDef hi2c1;
-
-QSPI_HandleTypeDef hqspi;
-
-SPI_HandleTypeDef hspi1;
-DMA_HandleTypeDef hdma_spi1_tx;
-
 /* USER CODE BEGIN PV */
-
+static W25Q64_HandleTypeDef s_hFlash;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MPU_Config(void);
-static void MX_GPIO_Init(void);
-static void MX_DMA_Init(void);
-static void MX_QUADSPI_Init(void);
-static void MX_SPI1_Init(void);
-static void MX_I2C1_Init(void);
 /* USER CODE BEGIN PFP */
-
+static void App_RunW25Q64BringUpTest(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -105,8 +100,11 @@ int main(void)
   MX_QUADSPI_Init();
   MX_SPI1_Init();
   MX_I2C1_Init();
+  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-
+  Console_Init(&huart1);
+  HAL_Delay(300U);
+  App_RunW25Q64BringUpTest();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -178,210 +176,68 @@ void SystemClock_Config(void)
   }
 }
 
-/**
-  * @brief I2C1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_I2C1_Init(void)
-{
-
-  /* USER CODE BEGIN I2C1_Init 0 */
-
-  /* USER CODE END I2C1_Init 0 */
-
-  /* USER CODE BEGIN I2C1_Init 1 */
-
-  /* USER CODE END I2C1_Init 1 */
-  hi2c1.Instance = I2C1;
-  hi2c1.Init.Timing = 0x20303A56;
-  hi2c1.Init.OwnAddress1 = 0;
-  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-  hi2c1.Init.OwnAddress2 = 0;
-  hi2c1.Init.OwnAddress2Masks = I2C_OA2_NOMASK;
-  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** Configure Analogue filter
-  */
-  if (HAL_I2CEx_ConfigAnalogFilter(&hi2c1, I2C_ANALOGFILTER_ENABLE) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** Configure Digital filter
-  */
-  if (HAL_I2CEx_ConfigDigitalFilter(&hi2c1, 0) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN I2C1_Init 2 */
-
-  /* USER CODE END I2C1_Init 2 */
-
-}
-
-/**
-  * @brief QUADSPI Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_QUADSPI_Init(void)
-{
-
-  /* USER CODE BEGIN QUADSPI_Init 0 */
-
-  /* USER CODE END QUADSPI_Init 0 */
-
-  /* USER CODE BEGIN QUADSPI_Init 1 */
-
-  /* USER CODE END QUADSPI_Init 1 */
-  /* QUADSPI parameter configuration*/
-  hqspi.Instance = QUADSPI;
-  hqspi.Init.ClockPrescaler = 255;
-  hqspi.Init.FifoThreshold = 1;
-  hqspi.Init.SampleShifting = QSPI_SAMPLE_SHIFTING_NONE;
-  hqspi.Init.FlashSize = 1;
-  hqspi.Init.ChipSelectHighTime = QSPI_CS_HIGH_TIME_1_CYCLE;
-  hqspi.Init.ClockMode = QSPI_CLOCK_MODE_0;
-  hqspi.Init.FlashID = QSPI_FLASH_ID_1;
-  hqspi.Init.DualFlash = QSPI_DUALFLASH_DISABLE;
-  if (HAL_QSPI_Init(&hqspi) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN QUADSPI_Init 2 */
-
-  /* USER CODE END QUADSPI_Init 2 */
-
-}
-
-/**
-  * @brief SPI1 Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_SPI1_Init(void)
-{
-
-  /* USER CODE BEGIN SPI1_Init 0 */
-
-  /* USER CODE END SPI1_Init 0 */
-
-  /* USER CODE BEGIN SPI1_Init 1 */
-
-  /* USER CODE END SPI1_Init 1 */
-  /* SPI1 parameter configuration*/
-  hspi1.Instance = SPI1;
-  hspi1.Init.Mode = SPI_MODE_MASTER;
-  hspi1.Init.Direction = SPI_DIRECTION_2LINES;
-  hspi1.Init.DataSize = SPI_DATASIZE_8BIT;
-  hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
-  hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
-  hspi1.Init.NSS = SPI_NSS_SOFT;
-  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
-  hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
-  hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
-  hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
-  hspi1.Init.CRCPolynomial = 0x0;
-  hspi1.Init.NSSPMode = SPI_NSS_PULSE_ENABLE;
-  hspi1.Init.NSSPolarity = SPI_NSS_POLARITY_LOW;
-  hspi1.Init.FifoThreshold = SPI_FIFO_THRESHOLD_01DATA;
-  hspi1.Init.TxCRCInitializationPattern = SPI_CRC_INITIALIZATION_ALL_ZERO_PATTERN;
-  hspi1.Init.RxCRCInitializationPattern = SPI_CRC_INITIALIZATION_ALL_ZERO_PATTERN;
-  hspi1.Init.MasterSSIdleness = SPI_MASTER_SS_IDLENESS_00CYCLE;
-  hspi1.Init.MasterInterDataIdleness = SPI_MASTER_INTERDATA_IDLENESS_00CYCLE;
-  hspi1.Init.MasterReceiverAutoSusp = SPI_MASTER_RX_AUTOSUSP_DISABLE;
-  hspi1.Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_DISABLE;
-  hspi1.Init.IOSwap = SPI_IO_SWAP_DISABLE;
-  if (HAL_SPI_Init(&hspi1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN SPI1_Init 2 */
-
-  /* USER CODE END SPI1_Init 2 */
-
-}
-
-/**
-  * Enable DMA controller clock
-  */
-static void MX_DMA_Init(void)
-{
-
-  /* DMA controller clock enable */
-  __HAL_RCC_DMA1_CLK_ENABLE();
-
-  /* DMA interrupt init */
-  /* DMA1_Stream0_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 0, 0);
-  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
-
-}
-
-/**
-  * @brief GPIO Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_GPIO_Init(void)
-{
-  GPIO_InitTypeDef GPIO_InitStruct = {0};
-  /* USER CODE BEGIN MX_GPIO_Init_1 */
-
-  /* USER CODE END MX_GPIO_Init_1 */
-
-  /* GPIO Ports Clock Enable */
-  __HAL_RCC_GPIOE_CLK_ENABLE();
-  __HAL_RCC_GPIOH_CLK_ENABLE();
-  __HAL_RCC_GPIOA_CLK_ENABLE();
-  __HAL_RCC_GPIOC_CLK_ENABLE();
-  __HAL_RCC_GPIOB_CLK_ENABLE();
-  __HAL_RCC_GPIOD_CLK_ENABLE();
-
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOC, LCD_CS_Pin|LCD_DC_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, LCD_RST_Pin|LCD_BL_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(TP_RST_GPIO_Port, TP_RST_Pin, GPIO_PIN_RESET);
-
-  /*Configure GPIO pins : LCD_CS_Pin LCD_DC_Pin */
-  GPIO_InitStruct.Pin = LCD_CS_Pin|LCD_DC_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : LCD_RST_Pin LCD_BL_Pin */
-  GPIO_InitStruct.Pin = LCD_RST_Pin|LCD_BL_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : TP_RST_Pin */
-  GPIO_InitStruct.Pin = TP_RST_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(TP_RST_GPIO_Port, &GPIO_InitStruct);
-
-  /* USER CODE BEGIN MX_GPIO_Init_2 */
-
-  /* USER CODE END MX_GPIO_Init_2 */
-}
-
 /* USER CODE BEGIN 4 */
+static void App_RunW25Q64BringUpTest(void)
+{
+  Console_Printf("\r\n==================================================\r\n");
+  Console_Printf("  STM32H750 Colorimeter 2.0 - W25Q64JV QSPI Test  \r\n");
+  Console_Printf("==================================================\r\n");
 
+  W25Q64_StatusTypeDef status = W25Q64_Init(&s_hFlash, &hqspi);
+  if (status != W25Q64_OK)
+  {
+    Console_Printf("[ERROR] W25Q64_Init fallo: %s (Cod: 0x%02X)\r\n",
+                   W25Q64_GetStatusString(status), (unsigned int)status);
+
+    /* Intentar lectura cruda de JEDEC ID para diagnostico */
+    W25Q64_JedecIdTypeDef rawId = {0};
+    if (W25Q64_ReadJedecId(&s_hFlash, &rawId) == W25Q64_OK)
+    {
+      Console_Printf("[DIAG]  JEDEC ID leido: 0x%06lX (Mfg=0x%02X, Type=0x%02X, Cap=0x%02X)\r\n",
+                     (unsigned long)rawId.rawId,
+                     rawId.manufacturerId, rawId.memoryType, rawId.capacityId);
+    }
+    return;
+  }
+
+  Console_Printf("[OK]    W25Q64JV inicializada correctamente.\r\n");
+  Console_Printf("        JEDEC ID : 0x%06lX (Mfg=0x%02X Winbond, Type=0x%02X, Cap=0x%02X = 8 MB)\r\n",
+                 (unsigned long)s_hFlash.jedecId.rawId,
+                 s_hFlash.jedecId.manufacturerId,
+                 s_hFlash.jedecId.memoryType,
+                 s_hFlash.jedecId.capacityId);
+
+  Console_Printf("        Unique ID: %02X%02X%02X%02X-%02X%02X%02X%02X\r\n",
+                 s_hFlash.uniqueId[0], s_hFlash.uniqueId[1],
+                 s_hFlash.uniqueId[2], s_hFlash.uniqueId[3],
+                 s_hFlash.uniqueId[4], s_hFlash.uniqueId[5],
+                 s_hFlash.uniqueId[6], s_hFlash.uniqueId[7]);
+
+  uint8_t sr1 = 0U, sr2 = 0U, sr3 = 0U;
+  (void)W25Q64_ReadStatusReg(&s_hFlash, W25Q64_CMD_READ_STATUS_REG1, &sr1);
+  (void)W25Q64_ReadStatusReg(&s_hFlash, W25Q64_CMD_READ_STATUS_REG2, &sr2);
+  (void)W25Q64_ReadStatusReg(&s_hFlash, W25Q64_CMD_READ_STATUS_REG3, &sr3);
+  Console_Printf("        Status   : SR1=0x%02X | SR2=0x%02X (QE=%u) | SR3=0x%02X\r\n",
+                 sr1, sr2, s_hFlash.isQuadEnabled ? 1U : 0U, sr3);
+
+  /* Lectura no destructiva de los primeros 16 bytes en modo Fast Read Quad I/O (0xEB) */
+  uint8_t sample[16] = {0};
+  status = W25Q64_ReadQuad(&s_hFlash, 0x000000U, sample, sizeof(sample));
+  if (status == W25Q64_OK)
+  {
+    Console_Printf("[OK]    Lectura Quad I/O @ 0x000000 (16 B):\r\n        ");
+    for (uint32_t i = 0U; i < sizeof(sample); i++)
+    {
+      Console_Printf("%02X ", sample[i]);
+    }
+    Console_Printf("\r\n");
+  }
+  else
+  {
+    Console_Printf("[ERROR] Lectura Quad I/O fallo: %s\r\n", W25Q64_GetStatusString(status));
+  }
+  Console_Printf("==================================================\r\n");
+}
 /* USER CODE END 4 */
 
  /* MPU Configuration */
