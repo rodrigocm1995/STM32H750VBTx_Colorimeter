@@ -77,6 +77,12 @@ const ColorMonitor_InitTypeDef g_boardColorConfig = {
     .whiteRefY      = BOARD_OPT4048_WHITE_REF_Y
 };
 
+const UIManager_InitTypeDef g_boardUiConfig = {
+    .pHmiConfig        = &g_boardHmiConfig,
+    .refreshPeriodMs   = BOARD_UI_REFRESH_PERIOD_MS,
+    .defaultBrightness = BOARD_UI_DEFAULT_BRIGHTNESS
+};
+
 /* =======================================================================================
    INICIALIZACION DE MEMORIA DMA EN DOMINIO D2 + CORTEX-M7 MPU REGION 2
    ======================================================================================= */

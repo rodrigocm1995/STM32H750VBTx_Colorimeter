@@ -38,7 +38,7 @@
             "name": "App_XIP",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
                 "COLORIMETER_TARGET": "APP_XIP"
             }
         },

@@ -2,14 +2,8 @@
   ******************************************************************************
   * @file           : main_xip.c
   * @brief          : Punto de entrada de la Aplicacion Colorimeter 2.0 ejecutando
-  *                   directamente desde Flash externa QSPI XIP (0x90000000, 8 MB).
-  * @details
-  * - El Bootloader (0x08000000) ya configuro:
-  *     * Reloj del sistema a 480 MHz (HSE 25 MHz -> PLL1 VOS0)
-  *     * QUADSPI Bank 1 en Memory-Mapped XIP @ 60 MHz (W25Q64JV)
-  *     * MPU Region 0 (4 GB background), Region 1 (0x90000000 XIP), Region 2 (0x30000000 DMA)
-  *     * I-Cache y D-Cache L1 habilitadas + VTOR = 0x90000000
-  * - Por ello main_xip.c NO llama SystemClock_Config(), MPU_Config() ni MX_QUADSPI_Init().
+  *                   directamente desde Flash externa QSPI XIP (0x90000000, 8 MB)
+  *                   con LVGL v9.5.0 (doble buffer DMA), EEZ Studio y Pantone LUT.
   ******************************************************************************
   */
 
@@ -19,15 +13,16 @@
 #include "console_uart.h"
 #include "dma.h"
 #include "gpio.h"
-#include "HMI_Manager.h"
 #include "i2c.h"
+#include "lvgl_port.h"
 #include "spi.h"
 #include "storage_manager.h"
+#include "ui_manager.h"
 #include "usart.h"
 
 static StorageManager_HandleTypeDef hStorage;
-static HMI_Manager_HandleTypeDef    hHmi;
 static ColorMonitor_HandleTypeDef   hColorMonitor;
+static UIManager_HandleTypeDef      hUi;
 
 int main(void)
 {
@@ -50,6 +45,7 @@ int main(void)
 
     Console_Printf("==================================================\r\n");
     Console_Printf("  STM32H750 Colorimeter 2.0 [XIP @ 0x90000000]    \r\n");
+    Console_Printf("  LVGL v9.5.0 + EEZ Studio + Pantone 3656 LUT     \r\n");
     Console_Printf("  SYSCLK: %lu MHz | I-Cache=%u | D-Cache=%u       \r\n",
                    (unsigned long)(SystemCoreClock / 1000000UL),
                    (unsigned int)((SCB->CCR & SCB_CCR_IC_Msk) != 0U),
@@ -58,52 +54,37 @@ int main(void)
 
     (void)StorageManager_AttachXip(&hStorage, &g_boardStorageConfig);
 
-    if (HMI_Manager_Init(&hHmi, &g_boardHmiConfig) == HMI_OK)
-    {
-        (void)HMI_Manager_RunSelfTest(&hHmi);
-    }
-    else
-    {
-        Console_Printf("XIP WARN: Display ST7796S no disponible.\r\n");
-    }
-
     if (ColorMonitor_Init(&hColorMonitor, &g_boardColorConfig, &hStorage) != SENSOR_OK)
     {
         Console_Printf("XIP WARN: Sensor OPT4048 no disponible en I2C2.\r\n");
     }
 
+    if (UIManager_Init(&hUi, &g_boardUiConfig) == SENSOR_OK)
+    {
+        (void)UIManager_AttachSensor(&hUi, &hColorMonitor);
+    }
+    else
+    {
+        Console_Printf("XIP WARN: Interfaz LVGL/EEZ no disponible.\r\n");
+    }
+
     while (1)
     {
-        uint16_t touchX = 0U;
-        uint16_t touchY = 0U;
-        bool isPressed  = false;
-
-        if (HMI_Manager_GetTouch(&hHmi, &touchX, &touchY, &isPressed) == HMI_OK && isPressed)
-        {
-            (void)HMI_Manager_DrawTouchMarker(&hHmi, touchX, touchY, ST7796S_COLOR_CYAN);
-        }
-
-        if (ColorMonitor_Task(&hColorMonitor))
-        {
-            const ColorMonitor_DataTypeDef *pColor = ColorMonitor_GetData(&hColorMonitor);
-            if (pColor != NULL)
-            {
-                (void)HMI_Manager_UpdateColorSwatch(&hHmi, pColor->r, pColor->g, pColor->b);
-            }
-        }
-
-        HAL_Delay(20U);
+        (void)ColorMonitor_Task(&hColorMonitor);
+        UIManager_Task(&hUi);
     }
 }
 
 void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
 {
-    HMI_Manager_SPI_TxCpltCallback(&hHmi, hspi);
+    HMI_Manager_SPI_TxCpltCallback(&hUi.hHmi, hspi);
+    LVGL_Port_FlushComplete(hspi);
 }
 
 void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi)
 {
-    HMI_Manager_SPI_ErrorCallback(&hHmi, hspi);
+    HMI_Manager_SPI_ErrorCallback(&hUi.hHmi, hspi);
+    LVGL_Port_FlushComplete(hspi);
 }
 
 void Error_Handler(void)

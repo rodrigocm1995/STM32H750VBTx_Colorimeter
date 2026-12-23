@@ -1,0 +1,22 @@
+{
+  "files": [
+    "actions.h",
+    "fonts.h",
+    "images.c",
+    "images.h",
+    "screens.c",
+    "screens.h",
+    "structs.h",
+    "styles.c",
+    "styles.h",
+    "ui.c",
+    "ui.h",
+    "ui_font_font_abeezee_regular_10.c",
+    "ui_font_font_abeezee_regular_12.c",
+    "ui_font_font_abeezee_regular_18.c",
+    "ui_font_font_abeezee_regular_24.c",
+    "ui_font_font_abeezee_regular_28.c",
+    "ui_image_img_cie_diagram.c",
+    "vars.h"
+  ]
+}

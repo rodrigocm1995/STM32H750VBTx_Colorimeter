@@ -11,6 +11,7 @@
 
 #include "main.h"
 #include "OPT4048.h"
+#include "pantone_lut.h"
 #include "sensor_status.h"
 #include "storage_manager.h"
 #include <stdbool.h>
@@ -39,10 +40,11 @@ typedef struct
     uint8_t  r;             /* Componente sRGB Red (0 - 255) */
     uint8_t  g;             /* Componente sRGB Green (0 - 255) */
     uint8_t  b;             /* Componente sRGB Blue (0 - 255) */
-    float    r_norm;        /* Componente sRGB Red normalizado (0.0f - 1.0f) */
-    float    g_norm;        /* Componente sRGB Green normalizado (0.0f - 1.0f) */
-    float    b_norm;        /* Componente sRGB Blue normalizado (0.0f - 1.0f) */
-    bool     isOverload;    /* Indicador de saturacion optica / sobrecarga */
+    float                 r_norm;        /* Componente sRGB Red normalizado (0.0f - 1.0f) */
+    float                 g_norm;        /* Componente sRGB Green normalizado (0.0f - 1.0f) */
+    float                 b_norm;        /* Componente sRGB Blue normalizado (0.0f - 1.0f) */
+    Pantone_MatchResult_t pantone;       /* Coincidencia Pantone mas cercana (CIE76 Delta-E) */
+    bool                  isOverload;    /* Indicador de saturacion optica / sobrecarga */
 } ColorMonitor_DataTypeDef;
 
 /**

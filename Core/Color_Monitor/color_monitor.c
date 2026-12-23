@@ -215,6 +215,9 @@ static void CM_ProcessColor(ColorMonitor_HandleTypeDef *hMon,
     hMon->data.g            = (uint8_t)(gNorm * 255.0f + 0.5f);
     hMon->data.b            = (uint8_t)(bNorm * 255.0f + 0.5f);
     hMon->data.isOverload   = OPT4048_IsOverloadFlagSet(&hMon->opt4048);
+
+    /* 7. Busqueda del color Pantone mas cercano (3,656 entradas en Flash QSPI XIP) */
+    Pantone_FindClosest(labL, labA, labB, &hMon->data.pantone);
 }
 
 /* ========================================================================== */
@@ -322,7 +325,7 @@ static bool CM_SaveCalibToQspi(const ColorMonitor_HandleTypeDef *hMon)
 
     if (StorageManager_WriteCalib(hMon->pStorage, &rec, (uint32_t)sizeof(rec)) != W25Q64_OK)
     {
-        Console_Printf("[QSPI-CALIB] Error al escribir calibracion en W25Q64JV.\r\n");
+        Console_Printf("[QSPI-CALIB] Calibracion aplicada en RAM (guardado QSPI en XIP omitido).\r\n");
         return false;
     }
 
@@ -389,9 +392,10 @@ Sensor_StatusTypeDef ColorMonitor_Init(ColorMonitor_HandleTypeDef *hMon,
     }
 
     hMon->isReady = true;
-    Console_Printf("[OPT4048] OK | DeviceID=0x%04X | Addr=0x%02X | CCM 3x3=%s | Periodo=%lu ms\r\n",
+    Console_Printf("[OPT4048] OK | DeviceID=0x%04X | Addr=0x%02X | Pantone=%u | CCM 3x3=%s | Periodo=%lu ms\r\n",
                    (unsigned int)devId,
                    (unsigned int)pInit->devAddress,
+                   (unsigned int)Pantone_GetCatalogCount(),
                    (CM_ENABLE_CCM_3X3 == 1U) ? "ON" : "OFF",
                    (unsigned long)pInit->samplePeriodMs);
 
@@ -425,22 +429,19 @@ bool ColorMonitor_Task(ColorMonitor_HandleTypeDef *hMon)
 
         CM_ProcessColor(hMon, &rawData);
 
-        Console_Printf("[OPT4048 #%lu] Lux=%7.1f | Y=%.1f%% | xy=(%.4f, %.4f) | CCT=%5.0f K | Lab=(%.1f, %+.1f, %+.1f) | sRGB=(%3u,%3u,%3u #%02X%02X%02X)%s\r\n",
+        Console_Printf("[OPT4048 #%lu] Lux=%7.1f | Y=%.1f%% | Lab=(%.1f,%+.1f,%+.1f) | #%02X%02X%02X | Pantone: %s (dE=%.2f, %u%%)%s\r\n",
                        (unsigned long)hMon->sampleCount,
                        (double)hMon->data.lux,
                        (double)hMon->data.reflectanceY,
-                       (double)hMon->data.x,
-                       (double)hMon->data.y,
-                       (double)hMon->data.cct,
                        (double)hMon->data.labL,
                        (double)hMon->data.labA,
                        (double)hMon->data.labB,
                        (unsigned int)hMon->data.r,
                        (unsigned int)hMon->data.g,
                        (unsigned int)hMon->data.b,
-                       (unsigned int)hMon->data.r,
-                       (unsigned int)hMon->data.g,
-                       (unsigned int)hMon->data.b,
+                       (hMon->data.pantone.code != NULL) ? hMon->data.pantone.code : "-",
+                       (double)hMon->data.pantone.deltaE,
+                       (unsigned int)hMon->data.pantone.matchPct,
                        hMon->data.isOverload ? " [OVERLOAD]" : "");
         return true;
     }
