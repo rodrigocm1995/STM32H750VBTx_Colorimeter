@@ -25,6 +25,7 @@ typedef struct
     const UIManager_InitTypeDef     *pInit;
     ColorMonitor_HandleTypeDef      *hColor;
     HMI_Manager_HandleTypeDef        hHmi;
+    enum ScreensEnum                 activeScreen;
     uint32_t                         lastRefreshTick;
     uint32_t                         lastSampleCount;
     bool                             isReady;

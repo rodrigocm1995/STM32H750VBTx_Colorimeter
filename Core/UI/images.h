@@ -8,6 +8,9 @@ extern "C" {
 #endif
 
 extern const lv_img_dsc_t img_img_cie_diagram;
+extern const lv_img_dsc_t img_reflective_img;
+extern const lv_img_dsc_t img_emissive_img;
+extern const lv_img_dsc_t img_settings_img;
 
 #ifndef EXT_IMG_DESC_T
 #define EXT_IMG_DESC_T
@@ -17,7 +20,7 @@ typedef struct _ext_img_desc_t {
 } ext_img_desc_t;
 #endif
 
-extern const ext_img_desc_t images[1];
+extern const ext_img_desc_t images[4];
 
 #ifdef __cplusplus
 }

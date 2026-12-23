@@ -12,6 +12,12 @@ extern const lv_font_t ui_font_font_abeezee_regular_18;
 extern const lv_font_t ui_font_font_abeezee_regular_12;
 extern const lv_font_t ui_font_font_abeezee_regular_28;
 extern const lv_font_t ui_font_font_abeezee_regular_10;
+extern const lv_font_t ui_font_font_amiko_bold_18px;
+extern const lv_font_t ui_font_font_amiko_bold_16px;
+extern const lv_font_t ui_font_font_amiko_regular_14px;
+extern const lv_font_t ui_font_font_amiko_regular_12px;
+extern const lv_font_t ui_font_font_amiko_regular_10px;
+extern const lv_font_t ui_font_font_amiko_bold_24px;
 
 #ifndef EXT_FONT_DESC_T
 #define EXT_FONT_DESC_T

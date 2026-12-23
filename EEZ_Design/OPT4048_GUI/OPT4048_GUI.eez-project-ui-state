@@ -1,8 +1,8 @@
 {
   "navigation": {
-    "selectedUserPageObject": "[OPT4048_GUI.eez-project]:/userPages/0",
-    "selectedFontObject": "[OPT4048_GUI.eez-project]:/fonts/2",
-    "selectedBitmapObject": "[OPT4048_GUI.eez-project]:/bitmaps/0",
+    "selectedUserPageObject": "[OPT4048_GUI.eez-project]:/userPages/1",
+    "selectedFontObject": "[OPT4048_GUI.eez-project]:/fonts/-1",
+    "selectedBitmapObject": "[OPT4048_GUI.eez-project]:/bitmaps/3",
     "subnavigationSelectedItems": {}
   },
   "layoutModel": {
@@ -23,6 +23,7 @@
           },
           {
             "type": "border",
+            "selected": 1,
             "size": 240,
             "location": "right",
             "children": [
@@ -190,10 +191,20 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 48.9879802164206,
-              "selected": 1,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
+                {
+                  "type": "tab",
+                  "id": "#a8ab1b51-d041-4eb5-9ac4-5856fe88f279",
+                  "name": "reflective_screen",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[OPT4048_GUI.eez-project]:/userPages/1",
+                    "permanent": false
+                  },
+                  "icon": "svg:page"
+                },
                 {
                   "type": "tab",
                   "id": "#3a1683d3-3a8b-494a-a8f2-49cdfe3055ba",
@@ -205,17 +216,6 @@
                     "permanent": false
                   },
                   "icon": "material:settings"
-                },
-                {
-                  "type": "tab",
-                  "id": "#327ae49a-4220-4c24-9309-5257e86ec19c",
-                  "name": "Main",
-                  "component": "editor",
-                  "config": {
-                    "objectPath": "[OPT4048_GUI.eez-project]:/userPages/0",
-                    "permanent": false
-                  },
-                  "icon": "svg:page"
                 }
               ],
               "active": true
@@ -1071,19 +1071,90 @@
       "selectionFront": {},
       "selectionBack": {
         "0": {
-          "0": {},
           "1": {
-            "10": {}
+            "0": {
+              "$selected": true
+            }
           },
-          "2": {}
+          "2": {
+            "2": {},
+            "3": {}
+          },
+          "3": {
+            "0": {},
+            "7": {}
+          },
+          "4": {
+            "0": {},
+            "2": {}
+          }
         }
       },
       "transform": {
         "translate": {
-          "x": -382.20974025974044,
-          "y": -246.8931818181818
+          "x": -240,
+          "y": -160
         },
         "scale": 1.5
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[OPT4048_GUI.eez-project]:/userPages/1[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {
+          "0": {},
+          "1": {},
+          "2": {
+            "0": {}
+          },
+          "3": {
+            "1": {}
+          },
+          "4": {
+            "0": {},
+            "1": {
+              "0": {}
+            }
+          },
+          "5": {
+            "0": {},
+            "1": {},
+            "2": {},
+            "3": {}
+          }
+        }
+      },
+      "transform": {
+        "translate": {
+          "x": -238.41829004328997,
+          "y": -186.44074675324683
+        },
+        "scale": 1.25
+      },
+      "timeline": {
+        "isEditorActive": false,
+        "position": 0,
+        "secondToPx": 200,
+        "scrollLeft": 0
+      }
+    },
+    "[OPT4048_GUI.eez-project]:/userPages/2[flow-state]": {
+      "selectionFront": {},
+      "selectionBack": {
+        "0": {}
+      },
+      "transform": {
+        "translate": {
+          "x": -164.169126984127,
+          "y": -159.89571428571435
+        },
+        "scale": 1.25
       },
       "timeline": {
         "isEditorActive": false,
@@ -1105,20 +1176,21 @@
   "showComponentDescriptions": true,
   "logsPanelFilter": "all",
   "selectedStylePropertyName": "",
-  "lvglPart": "MAIN",
+  "lvglPart": "INDICATOR",
   "lvglState": "DEFAULT",
   "lvglExpandedPropertiesGroup": [
-    "MISCELLANEOUS",
     "BORDER",
     "BACKGROUND",
     "TEXT",
     "SHADOW",
     "ARC",
-    "LINE"
+    "LINE",
+    "PADDING",
+    "MISCELLANEOUS"
   ],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,
-  "flowZoom": 1.5,
+  "flowZoom": 1.25,
   "implementationLanguage": "C",
-  "openDialogDefaultPath": "D:\\STM32_Projects\\NUCLEO-F303_OPT4048_V2.0\\GUI\\assets\\fonts\\AlegreyaSansSC-Medium.ttf"
+  "openDialogDefaultPath": "D:\\STM32_Projects\\STM32H750VBTx_Colorimeter\\GUI\\assets\\fonts\\Amiko-Bold.ttf"
 }

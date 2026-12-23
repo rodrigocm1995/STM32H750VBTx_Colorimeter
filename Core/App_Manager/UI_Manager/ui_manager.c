@@ -12,28 +12,37 @@
 
 static uint32_t s_calibWFeedbackTick = 0U;
 static uint32_t s_calibKFeedbackTick = 0U;
-static uint32_t s_medirFeedbackTick  = 0U;
-static bool     s_singleShotPending  = false;
 
 /* ========================================================================== */
-/* EVENT HANDLERS DE BOTONES TACTILES                                         */
+/* EVENT HANDLERS DE NAVEGACION Y BOTONES TACTILES                            */
 /* ========================================================================== */
 
 /**
- * @brief Boton MEDIR (en EEZ Studio conservo el ID btn_calib_white con texto MEDIR).
- *        Dispara una captura puntual (util incluso cuando el display esta en HOLD).
+ * @brief Boton en home_screen para entrar al modo Reflectivo (reflective_screen).
  */
-static void UI_BtnMedir_EventHandler(lv_event_t *e)
+static void UI_BtnGoToReflective_EventHandler(lv_event_t *e)
 {
     UIManager_HandleTypeDef *hUi = (UIManager_HandleTypeDef *)lv_event_get_user_data(e);
     if (hUi != NULL)
     {
-        s_singleShotPending = true;
-        if (objects.lbl_btn_medir != NULL)
-        {
-            lv_label_set_text_static(objects.lbl_btn_medir, "OK!");
-        }
-        s_medirFeedbackTick = HAL_GetTick();
+        hUi->activeScreen    = SCREEN_ID_REFLECTIVE_SCREEN;
+        hUi->lastSampleCount = 0xFFFFFFFFU; /* Forzar refresco inmediato al entrar */
+        loadScreen(SCREEN_ID_REFLECTIVE_SCREEN);
+        Console_Printf("[UI] Cambio de pantalla -> reflective_screen\r\n");
+    }
+}
+
+/**
+ * @brief Boton ATRAS en reflective_screen para volver al menu principal (home_screen).
+ */
+static void UI_BtnGoToHome_EventHandler(lv_event_t *e)
+{
+    UIManager_HandleTypeDef *hUi = (UIManager_HandleTypeDef *)lv_event_get_user_data(e);
+    if (hUi != NULL)
+    {
+        hUi->activeScreen = SCREEN_ID_HOME_SCREEN;
+        loadScreen(SCREEN_ID_HOME_SCREEN);
+        Console_Printf("[UI] Cambio de pantalla -> home_screen\r\n");
     }
 }
 
@@ -135,6 +144,7 @@ Sensor_StatusTypeDef UIManager_Init(UIManager_HandleTypeDef *hUi, const UIManage
 
     hUi->pInit           = pInit;
     hUi->hColor          = NULL;
+    hUi->activeScreen    = SCREEN_ID_HOME_SCREEN;
     hUi->lastRefreshTick = 0U;
     hUi->lastSampleCount = 0xFFFFFFFFU;
     hUi->isReady         = false;
@@ -154,11 +164,35 @@ Sensor_StatusTypeDef UIManager_Init(UIManager_HandleTypeDef *hUi, const UIManage
     /* 3. Crear pantallas generadas por EEZ Studio */
     ui_init();
 
-    /* Deshabilitar interaccion tactil en barras de solo lectura */
-    if (objects.bar_r != NULL)               lv_obj_remove_flag(objects.bar_r, LV_OBJ_FLAG_CLICKABLE);
-    if (objects.bar_g != NULL)               lv_obj_remove_flag(objects.bar_g, LV_OBJ_FLAG_CLICKABLE);
-    if (objects.bar_b != NULL)               lv_obj_remove_flag(objects.bar_b, LV_OBJ_FLAG_CLICKABLE);
-    if (objects.bar_ref_coincidence != NULL) lv_obj_remove_flag(objects.bar_ref_coincidence, LV_OBJ_FLAG_CLICKABLE);
+    /* Deshabilitar scroll accidental en contenedores de iconos/barras de home_screen */
+    if (objects.ctn_home_settings != NULL)   lv_obj_remove_flag(objects.ctn_home_settings, LV_OBJ_FLAG_SCROLLABLE);
+    if (objects.ctn_reflective_icon != NULL) lv_obj_remove_flag(objects.ctn_reflective_icon, LV_OBJ_FLAG_SCROLLABLE);
+    if (objects.cnt_emissive_icon != NULL)   lv_obj_remove_flag(objects.cnt_emissive_icon, LV_OBJ_FLAG_SCROLLABLE);
+
+    /* Deshabilitar interaccion tactil y asegurar opacidad de pista (LV_PART_MAIN) en barras.
+     * El tema por defecto de LVGL aplica LV_OPA_20 a LV_PART_MAIN en lv_slider, lo que vuelve
+     * casi invisible el track #1E293B sobre tarjetas #12161F cuando el valor es 0%. */
+    if (objects.bar_r != NULL)
+    {
+        lv_obj_remove_flag(objects.bar_r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_opa(objects.bar_r, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.bar_g != NULL)
+    {
+        lv_obj_remove_flag(objects.bar_g, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_opa(objects.bar_g, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.bar_b != NULL)
+    {
+        lv_obj_remove_flag(objects.bar_b, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_opa(objects.bar_b, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (objects.bar_ref_coincidence != NULL)
+    {
+        lv_obj_remove_flag(objects.bar_ref_coincidence, LV_OBJ_FLAG_CLICKABLE);
+        lv_slider_set_range(objects.bar_ref_coincidence, 0, 100);
+        lv_obj_set_style_bg_opa(objects.bar_ref_coincidence, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
 
     /* Evitar saltos de linea o solapamiento con lbl_delta_e en nombres Pantone largos */
     if (objects.lbl_pantone_ref_number != NULL)
@@ -188,10 +222,14 @@ Sensor_StatusTypeDef UIManager_Init(UIManager_HandleTypeDef *hUi, const UIManage
                    (unsigned long)(mon.total_size - mon.free_size),
                    (int)mon.used_pct);
 
-    /* 4. Enlazar callbacks a los 4 botones tactiles del footer */
-    if (objects.btn_calib_white != NULL)
+    /* 4. Enlazar callbacks de navegacion en home_screen y botones tactiles de reflective_screen */
+    if (objects.btn_go_to_reflective_screen != NULL)
     {
-        lv_obj_add_event_cb(objects.btn_calib_white, UI_BtnMedir_EventHandler, LV_EVENT_CLICKED, hUi);
+        lv_obj_add_event_cb(objects.btn_go_to_reflective_screen, UI_BtnGoToReflective_EventHandler, LV_EVENT_CLICKED, hUi);
+    }
+    if (objects.btn_go_to_home_screen != NULL)
+    {
+        lv_obj_add_event_cb(objects.btn_go_to_home_screen, UI_BtnGoToHome_EventHandler, LV_EVENT_CLICKED, hUi);
     }
     if (objects.btn_calib_w != NULL)
     {
@@ -239,14 +277,6 @@ void UIManager_Task(UIManager_HandleTypeDef *hUi)
     uint32_t currentTick = HAL_GetTick();
 
     /* Restaurar etiquetas de botones tras feedback temporal */
-    if (s_medirFeedbackTick > 0U && (currentTick - s_medirFeedbackTick) >= 600U)
-    {
-        s_medirFeedbackTick = 0U;
-        if (objects.lbl_btn_medir != NULL)
-        {
-            lv_label_set_text_static(objects.lbl_btn_medir, "MEDIR");
-        }
-    }
     if (s_calibWFeedbackTick > 0U && (currentTick - s_calibWFeedbackTick) >= 1500U)
     {
         s_calibWFeedbackTick = 0U;
@@ -264,15 +294,15 @@ void UIManager_Task(UIManager_HandleTypeDef *hUi)
         }
     }
 
-    /* Actualizacion reactiva: solo redibujar widgets cuando llega una muestra nueva o se pulsa MEDIR */
-    if (hUi->hColor != NULL && (!hUi->isHold || s_singleShotPending))
+    /* Actualizacion reactiva de reflective_screen: solo cuando esta activa y llega muestra nueva */
+    if (hUi->activeScreen == SCREEN_ID_REFLECTIVE_SCREEN &&
+        hUi->hColor != NULL &&
+        !hUi->isHold)
     {
-        bool hasNewSample = (hUi->hColor->sampleCount != hUi->lastSampleCount);
-        if (hasNewSample || s_singleShotPending)
+        if (hUi->hColor->sampleCount != hUi->lastSampleCount)
         {
             hUi->lastRefreshTick = currentTick;
             hUi->lastSampleCount = hUi->hColor->sampleCount;
-            s_singleShotPending  = false;
 
             const ColorMonitor_DataTypeDef *pColor = ColorMonitor_GetData(hUi->hColor);
             if (pColor != NULL)

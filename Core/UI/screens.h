@@ -11,12 +11,47 @@ extern "C" {
 
 enum ScreensEnum {
     _SCREEN_ID_FIRST = 1,
-    SCREEN_ID_MAIN = 1,
-    _SCREEN_ID_LAST = 1
+    SCREEN_ID_HOME_SCREEN = 1,
+    SCREEN_ID_REFLECTIVE_SCREEN = 2,
+    _SCREEN_ID_LAST = 2
 };
 
 typedef struct _objects_t {
-    lv_obj_t *main;
+    lv_obj_t *home_screen;
+    lv_obj_t *reflective_screen;
+    lv_obj_t *obj0;
+    lv_obj_t *ctn_home_header;
+    lv_obj_t *header_lbl_title_1;
+    lv_obj_t *cnt_reflective_mode;
+    lv_obj_t *lbl_reflective_point3;
+    lv_obj_t *lbl_reflective_point2;
+    lv_obj_t *btn_go_to_reflective_screen;
+    lv_obj_t *lbl_btn_reflective;
+    lv_obj_t *ctn_reflective_icon;
+    lv_obj_t *reflective_icon;
+    lv_obj_t *lbl_reflective_title;
+    lv_obj_t *lbl_reflective_subtitle;
+    lv_obj_t *lbl_reflective_point1;
+    lv_obj_t *lbl_home_leds_on;
+    lv_obj_t *cnt_emissive_mode;
+    lv_obj_t *cnt_emissive_icon;
+    lv_obj_t *emissive_icon;
+    lv_obj_t *lbl_home_leds_off;
+    lv_obj_t *lbl_emissive_title;
+    lv_obj_t *lbl_emissive_subtitle;
+    lv_obj_t *lbl_emissive_point1;
+    lv_obj_t *lbl_emissive_point2;
+    lv_obj_t *lbl_emissive_point3;
+    lv_obj_t *btn_go_to_emissive_screen;
+    lv_obj_t *lbl_btn_emissive;
+    lv_obj_t *ctn_home_settings;
+    lv_obj_t *cnt_settings_icon;
+    lv_obj_t *lbl_settings_title;
+    lv_obj_t *btn_go_to_settings_screen;
+    lv_obj_t *lbl_btn_settings;
+    lv_obj_t *header_lbl_title_2;
+    lv_obj_t *obj1;
+    lv_obj_t *obj2;
     lv_obj_t *header_ctn;
     lv_obj_t *header_lbl_mode_title;
     lv_obj_t *header_lbl_mode;
@@ -72,8 +107,8 @@ typedef struct _objects_t {
     lv_obj_t *cursor_cie_dot;
     lv_obj_t *lbl_cie_title;
     lv_obj_t *footer_ctn;
-    lv_obj_t *btn_calib_white;
-    lv_obj_t *lbl_btn_medir;
+    lv_obj_t *btn_go_to_home_screen;
+    lv_obj_t *lbl_btn_back;
     lv_obj_t *btn_calib_w;
     lv_obj_t *lbl_btn_calib_w;
     lv_obj_t *btn_calib_k;
@@ -84,8 +119,11 @@ typedef struct _objects_t {
 
 extern objects_t objects;
 
-void create_screen_main();
-void tick_screen_main();
+void create_screen_home_screen();
+void tick_screen_home_screen();
+
+void create_screen_reflective_screen();
+void tick_screen_reflective_screen();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

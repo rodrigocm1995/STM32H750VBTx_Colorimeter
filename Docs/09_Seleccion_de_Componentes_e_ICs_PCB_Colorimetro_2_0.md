@@ -13,12 +13,12 @@
 
 ```mermaid
 flowchart LR
-    USB["USB-C 5V_IN<br/>(2× 5.1 kΩ CC + PTC + TVS)"] --> LDO1["LDO #1: TLV75733PDRVR<br/>3V3_DIG (MCU + QSPI + TFT)"]
+    USB["USB-C 5V_IN<br/>(2× 5.1 kΩ CC + PTC + TVS)"] --> LDO1["LDO #1: TLV75733PDRVR<br/>3V3_DIG (MCU + QSPI + Waveshare TFT)"]
     USB --> LDO2["LDO #2: TLV75733PDRVR<br/>3V3_OPT (Exclusivo Óptico/Analógico)"]
-    USB --> BL["MOSFET AO3400A (5V_IN)<br/>Backlight TFT PWM (PB1 / TIM3_CH4)"]
     USB --> FB["Ferrita 600 Ω + 10 µF"] --> BOOST["Boost 5V → 15V<br/>TPS61040 (EN desde GPIO)"]
 
-    LDO1 --> MCU["STM32H750VBT6 @ 480 MHz<br/>+ W25Q64JV + ST7796S + FT6336U"]
+    LDO1 --> MCU["STM32H750VBT6 @ 480 MHz<br/>+ W25Q64JV + Waveshare 3.5&quot; (FPC 18p)"]
+    MCU -. "PB1 (TIM3_CH4) directo a LCD_BL<br/>(SS8050 integrado en módulo)" .-> MCU
     LDO2 --> RC["Filtro RC 47 Ω + 10 µF + 100 nF"] --> OPT["OPT4048 (I2C2 PB10/PB11)<br/>+ VDDA / VREF+ del MCU"]
     BOOST --> CS["LT3092 (~38 mA DC puro)<br/>R_OUT=10 Ω, R_SET=38.3 kΩ"] --> LEDS["4× Nichia 519A 5700K R9080<br/>en serie (Vf ≈ 11.4 V)"]
 ```
@@ -44,7 +44,7 @@ flowchart LR
 
 | Subsistema | Opción Principal | Encapsulado | Alternativas Recomendadas | Notas Técnicas / Compatibilidad |
 | :--- | :--- | :---: | :--- | :--- |
-| **LDO #1 (`3V3_DIG`)** *(MCU, QSPI, lógica TFT, Touch)* | **`TLV75733PDRVR`** *(TI, 1 A, dropout ~0.4 V)* | `WSON-6` (2×2 mm) | • **`AP2112K-3.3TRG1`** *(Diodes Inc., 600 mA, `SOT-23-5`, más fácil de soldar a mano)*<br/>• **`XC6220B331MR-G`** *(Torex, 1 A, `SOT-25`)*<br/>• `AMS1117-3.3` *(1 A, `SOT-223`, mayor dropout ~1.1 V pero funcional desde `5 V`)* | Con el backlight en `5 V`, `3V3_DIG` consume `~150–200 mA` ($P_D \approx 0.34\text{ W}$). Colocar vías térmicas en el *thermal pad* del `WSON-6` hacia el plano `GND`. |
+| **LDO #1 (`3V3_DIG`)** *(MCU, QSPI, módulo TFT Waveshare + Touch)* | **`TLV75733PDRVR`** *(TI, 1 A, dropout ~0.4 V)* | `WSON-6` (2×2 mm) | • **`AP2112K-3.3TRG1`** *(Diodes Inc., 600 mA, `SOT-23-5`, más fácil de soldar a mano)*<br/>• **`XC6220B331MR-G`** *(Torex, 1 A, `SOT-25`)*<br/>• `AMS1117-3.3` *(1 A, `SOT-223`, mayor dropout ~1.1 V pero funcional desde `5 V` y mayor disipación térmica)* | Alimentando MCU + QSPI + módulo Waveshare 3.5" en `3V3_DIG`, la carga total es `~300–350 mA` ($P_D \approx 0.55\text{ W}$, muy por debajo del límite de `1 A`). Colocar buen plano de cobre y 4–6 vías térmicas en el *thermal pad* del `WSON-6` hacia `GND`. |
 | **LDO #2 (`3V3_OPT`)** *(Exclusivo `OPT4048` + `VDDA`/`VREF+`)* | **`TLV75733PDRVR`** *(TI, consolida BOM, estable hasta `0 mA`)* | `WSON-6` (2×2 mm) | • **`TPS7A2033PDBVR`** *(TI, 300 mA, `SOT-23-5`, ultra bajo ruido `6.5 µV_RMS`, **PSRR 95 dB @ 1 kHz** — mejor opción si buscas PSRR extremo)*<br/>• **`LP5907MFX-3.3`** *(TI, 250 mA, `SOT-23-5`, `6.5 µV_RMS`, PSRR 82 dB)*<br/>• `RT9080-33GJ5` *(Richtek, 600 mA, `SOT-23-5`, muy económico en LCSC)* | Atar ambos pines `EN` juntos a `5V_IN` para arranque sincronizado. Añadir filtro RC **`47 Ω + 10 µF + 100 nF`** pegado al `OPT4048` (caída DC de solo `1.1 mV` a `24 µA`). |
 
 ---
@@ -66,8 +66,8 @@ flowchart LR
 | Subsistema | Opción Principal | Encapsulado | Alternativas Recomendadas | Notas Técnicas / Compatibilidad |
 | :--- | :--- | :---: | :--- | :--- |
 | **Sensor Colorimétrico** | **`OPT4048DTSR`** *(Texas Instruments)* | `SOT-5X3-8` | • *Referencia espectral alternativa (requiere nuevo driver):* **`AS7341`** *(ams OSRAM, 11 canales)* | Alimentar exclusivamente desde **`3V3_OPT`** con filtro RC local (`47 Ω + 10 µF + 100 nF`). Pull-ups `I2C2` (`2.2–4.7 kΩ`) a `3V3_OPT` + resistencias serie `33–47 Ω` en `PB10/PB11`. |
-| **Display TFT + Touch** | **Módulo `3.5"` IPS `480×320` (`ST7796S` SPI + `FT6336U` I2C)** | Conector FPC / Header | • Pantalla bare `3.5"` `ST7796S` + `FT6336U` con conector FPC directo en PCB | `SPI1` (`PA5/PA6/PA7`) @ `25 MHz` con `DMA1_Stream0`, `I2C1` (`PB8/PB9`) @ `0x38`. |
-| **MOSFET Backlight PWM** *(desde `5V_IN`, control `PB1`)* | **`AO3400A`** *(Alpha & Omega, N-ch, `30 V / 5.7 A`, $R_{DS(\text{on})} < 35\text{ m}\Omega$ @ `3.3 V`)* | `SOT-23` | • **`SI2302DS`** *(Vishay, N-ch, `20 V / 2.5 A`, lógica `3.3 V`)*<br/>• `DMN2075U` *(Diodes Inc., `SOT-23`)* | Controlado por `PB1 (TIM3_CH4)` a `1 kHz` (o `10 kHz`). Añadir resistencia de compuerta `100 Ω` en serie y *pull-down* `100 kΩ` a `GND` para que el display arranque apagado hasta que `MX_TIM3_Init()` tome control. |
+| **Display TFT + Touch** | **Waveshare `3.5inch Capacitive Touch LCD`** (`ST7796S` SPI + `FT6336U` I2C) | Módulo PCB c/ FPC 18p + Header 15p | • *Solo si algún día se migra a panel LCD desnudo sin PCB Waveshare:* requiere MOSFET `AO3400A` / `SI2302DS` para LEDs del backlight | `SPI1` (`PA5/PA6/PA7`) @ `25 MHz` + `DMA1_Stream0`, `I2C1` (`PB8/PB9`) @ `0x38`. El módulo **ya integra transistor `SS8050` para el backlight** y traductor `TXS0108E`: conectar **`PB1 (TIM3_CH4)` directo a `LCD_BL`** y **`VCC` a `3V3_DIG`** (sin MOSFET externo). |
+| **Conector FPC en PCB** *(Interfaz al módulo Waveshare)* | **Zócalo FPC `18 pines`, paso `0.5 mm`** *(ej. serie Molex / Hirose / XKB / JUSHUO)* | `SMD 0.5 mm` | • Header `15 pines` (GH1.25 / Dupont `2.54 mm`) | **Verificación crítica de PCB:** confirmar si el cable FFC es **Tipo A** (contactos mismo lado) o **Tipo B** (lados opuestos) y elegir el zócalo (*Bottom* vs. *Top Contact*) para que **`Pin 1 (VCC)`** no quede invertido con **`Pin 18 (GND)`**. |
 
 ---
 
@@ -91,7 +91,7 @@ Antes de cerrar el esquemático, verifica estos puntos obligatorios del datashee
 3. **Pin `BOOT0` (`Pin 94`):** resistencia *pull-down* de `10 kΩ` a `GND` + botón opcional hacia `3V3_DIG` (para recuperación DFU/UART si alguna vez se requiere).
 4. **Pin `NRST`:** capacitor `100 nF` a `GND` + botón pulsador `RESET` (necesario también para entrar en ventana `QFLH` de `800 ms` del Bootloader al actualizar `App_XIP`).
 5. **Pistas QSPI (`PB2`, `PB6`, `PD11`, `PD12`, `PD13`, `PE2`):** mantenerlas cortas (`< 25–30 mm`) y de longitud similar, con resistencias serie opcionales de `22–33 Ω` si el trazado es largo, lejos de la zona del `OPT4048` y del inductor del Boost.
-6. **Plano `GND` único continuo:** no cortar el plano de tierra en dos islas; separar físicamente en la PCB la **zona ruidosa** (*USB-C + Boost `15 V` + Backlight MOSFET + MCU/QSPI*) de la **zona silenciosa** (*LDO #2 `3V3_OPT` + filtro RC `47 Ω` + `OPT4048`*).
+6. **Plano `GND` único continuo:** no cortar el plano de tierra en dos islas; separar físicamente en la PCB la **zona ruidosa** (*USB-C + Boost `15 V` + conector FPC del display + MCU/QSPI*) de la **zona silenciosa** (*LDO #2 `3V3_OPT` + filtro RC `47 Ω` + `OPT4048`*). *(Nota: en `PB1` / `LCD_BL` conviene colocar una resistencia pull-down de `100 kΩ` a `GND` para que el backlight del módulo Waveshare permanezca apagado durante el reset hasta que arranque `TIM3_CH4`).*
 7. **Pines de control extra recomendados en el `STM32H750` para la PCB:**
    - **1 GPIO (`LED_BOOST_EN`)** → pin `EN` del `TPS61040` (encender los 4× `Nichia 519A` solo en modo Reflectivo y apagarlos en modo Emisivo).
    - **1 entrada ADC opcional** *(divisor resistivo desde `5V_IN`)* para monitorizar la estabilidad del voltaje USB en la pantalla de diagnóstico.
