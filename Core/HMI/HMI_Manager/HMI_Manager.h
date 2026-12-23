@@ -63,6 +63,7 @@ HMI_StatusTypeDef HMI_Manager_ClearScreen(HMI_Manager_HandleTypeDef *pHmi, uint1
 HMI_StatusTypeDef HMI_Manager_ToggleColorOrder(HMI_Manager_HandleTypeDef *pHmi);
 HMI_StatusTypeDef HMI_Manager_GetTouch(HMI_Manager_HandleTypeDef *pHmi, uint16_t *pX, uint16_t *pY, bool *pIsPressed);
 HMI_StatusTypeDef HMI_Manager_DrawTouchMarker(HMI_Manager_HandleTypeDef *pHmi, uint16_t x, uint16_t y, uint16_t rgb565Color);
+HMI_StatusTypeDef HMI_Manager_UpdateColorSwatch(HMI_Manager_HandleTypeDef *pHmi, uint8_t r, uint8_t g, uint8_t b);
 HMI_StatusTypeDef HMI_Manager_RunSelfTest(HMI_Manager_HandleTypeDef *pHmi);
 
 /* Enrutamiento de interrupciones SPI1/DMA1_Stream0 */

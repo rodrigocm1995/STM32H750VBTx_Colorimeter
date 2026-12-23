@@ -28,6 +28,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "board_config.h"
+#include "color_monitor.h"
 #include "console_uart.h"
 #include "HMI_Manager.h"
 #include "storage_manager.h"
@@ -53,6 +54,7 @@
 /* USER CODE BEGIN PV */
 static StorageManager_HandleTypeDef hStorage;
 static HMI_Manager_HandleTypeDef    hHmi;
+static ColorMonitor_HandleTypeDef   hColorMonitor;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -104,6 +106,7 @@ int main(void)
   MX_SPI1_Init();
   MX_I2C1_Init();
   MX_USART1_UART_Init();
+  MX_I2C2_Init();
   /* USER CODE BEGIN 2 */
   Board_InitDmaMemory();
   Console_Init(&huart1);
@@ -126,6 +129,11 @@ int main(void)
   {
     Console_Printf("MAIN WARN: Display ST7796S no disponible.\r\n");
   }
+
+  if (ColorMonitor_Init(&hColorMonitor, &g_boardColorConfig, &hStorage) != SENSOR_OK)
+  {
+    Console_Printf("MAIN WARN: Sensor OPT4048 no disponible en I2C2.\r\n");
+  }
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -142,6 +150,15 @@ int main(void)
     if (HMI_Manager_GetTouch(&hHmi, &touchX, &touchY, &isPressed) == HMI_OK && isPressed)
     {
       (void)HMI_Manager_DrawTouchMarker(&hHmi, touchX, touchY, ST7796S_COLOR_CYAN);
+    }
+
+    if (ColorMonitor_Task(&hColorMonitor))
+    {
+      const ColorMonitor_DataTypeDef *pColor = ColorMonitor_GetData(&hColorMonitor);
+      if (pColor != NULL)
+      {
+        (void)HMI_Manager_UpdateColorSwatch(&hHmi, pColor->r, pColor->g, pColor->b);
+      }
     }
 
     HAL_Delay(20U);

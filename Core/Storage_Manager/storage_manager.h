@@ -59,6 +59,10 @@ W25Q64_StatusTypeDef        StorageManager_Init(StorageManager_HandleTypeDef *pM
 W25Q64_StatusTypeDef        StorageManager_EnterXip(StorageManager_HandleTypeDef *pMgr);
 W25Q64_StatusTypeDef        StorageManager_ExitXip(StorageManager_HandleTypeDef *pMgr);
 W25Q64_StatusTypeDef        StorageManager_RunSelfTest(StorageManager_HandleTypeDef *pMgr);
+W25Q64_StatusTypeDef        StorageManager_ReadCalib(StorageManager_HandleTypeDef *pMgr,
+                                                     void *pBuf, uint32_t length);
+W25Q64_StatusTypeDef        StorageManager_WriteCalib(StorageManager_HandleTypeDef *pMgr,
+                                                      const void *pData, uint32_t length);
 const W25Q64_HandleTypeDef *StorageManager_GetFlashHandle(const StorageManager_HandleTypeDef *pMgr);
 
 #ifdef __cplusplus
