@@ -56,6 +56,8 @@ typedef struct
 
 W25Q64_StatusTypeDef        StorageManager_Init(StorageManager_HandleTypeDef *pMgr,
                                                 const StorageManager_InitTypeDef *pInit);
+W25Q64_StatusTypeDef        StorageManager_AttachXip(StorageManager_HandleTypeDef *pMgr,
+                                                     const StorageManager_InitTypeDef *pInit);
 W25Q64_StatusTypeDef        StorageManager_EnterXip(StorageManager_HandleTypeDef *pMgr);
 W25Q64_StatusTypeDef        StorageManager_ExitXip(StorageManager_HandleTypeDef *pMgr);
 W25Q64_StatusTypeDef        StorageManager_RunSelfTest(StorageManager_HandleTypeDef *pMgr);

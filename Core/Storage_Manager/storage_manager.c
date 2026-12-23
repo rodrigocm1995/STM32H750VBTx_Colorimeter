@@ -89,6 +89,27 @@ W25Q64_StatusTypeDef StorageManager_Init(StorageManager_HandleTypeDef *pMgr,
     return W25Q64_OK;
 }
 
+W25Q64_StatusTypeDef StorageManager_AttachXip(StorageManager_HandleTypeDef *pMgr,
+                                              const StorageManager_InitTypeDef *pInit)
+{
+    if (pMgr == NULL || pInit == NULL)
+    {
+        return W25Q64_ERR_PARAM;
+    }
+
+    memset(pMgr, 0, sizeof(*pMgr));
+    pMgr->pInit                = pInit;
+    pMgr->hFlash.pHqspi        = pInit->pHqspi;
+    pMgr->hFlash.mode          = W25Q64_MODE_MEMORY_MAPPED;
+    pMgr->hFlash.isInitialized = true;
+    pMgr->hFlash.isQuadEnabled = true;
+    pMgr->isReady              = true;
+    pMgr->isMpuOpen            = true;
+
+    Console_Printf("[STORAGE] Adjuntado en modo XIP activo (0x90000000, 8 MB via Bootloader)\r\n");
+    return W25Q64_OK;
+}
+
 W25Q64_StatusTypeDef StorageManager_EnterXip(StorageManager_HandleTypeDef *pMgr)
 {
     if (pMgr == NULL || !pMgr->isReady)
@@ -242,6 +263,12 @@ W25Q64_StatusTypeDef StorageManager_ReadCalib(StorageManager_HandleTypeDef *pMgr
     }
 
     const uint32_t calibAddr = pMgr->pInit->calibSectorAddr & ~(W25Q64_SECTOR_SIZE_BYTES - 1U);
+    if (pMgr->hFlash.mode == W25Q64_MODE_MEMORY_MAPPED)
+    {
+        memcpy(pBuf, (const void *)(uintptr_t)(W25Q64_MEMORY_MAPPED_BASE_ADDR + calibAddr), length);
+        return W25Q64_OK;
+    }
+
     return W25Q64_ReadQuad(&pMgr->hFlash, calibAddr, (uint8_t *)pBuf, length);
 }
 
@@ -252,6 +279,11 @@ W25Q64_StatusTypeDef StorageManager_WriteCalib(StorageManager_HandleTypeDef *pMg
         pData == NULL || length == 0U || length > W25Q64_SECTOR_SIZE_BYTES)
     {
         return W25Q64_ERR_PARAM;
+    }
+
+    if (pMgr->hFlash.mode == W25Q64_MODE_MEMORY_MAPPED)
+    {
+        return W25Q64_ERR_STATE;
     }
 
     const uint32_t calibAddr = pMgr->pInit->calibSectorAddr & ~(W25Q64_SECTOR_SIZE_BYTES - 1U);
