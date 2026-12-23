@@ -13,10 +13,300 @@
 /* Self-test crosses two 256-byte page boundaries (16 B + 256 B + 28 B = 300 B) */
 #define SM_SELFTEST_PAGE_OFFSET   (0x000000F0U)
 #define SM_SELFTEST_DATA_LEN      (300U)
+#define SM_XIP_MIN_SAFE_ADDR      (0x00700000U) /* Protege la zona de App XIP (0x000000..0x6FFFFF) */
+#define SM_RAMFUNC_GUARD_SHORT    (40000000UL)
+#define SM_RAMFUNC_GUARD_ERASE    (150000000UL)
+
+typedef struct
+{
+    W25Q64_StatusTypeDef status;
+    uint8_t              failStage;
+    uint32_t             failSr;
+    uint32_t             failCr;
+} SM_XipWriteDiag_t;
 
 /* =======================================================================================
-   INTERNAL HELPERS (CORTEX-M7 MPU REGION 1 GATING)
+   INTERNAL HELPERS (CORTEX-M7 MPU REGION 1 GATING & DTCMRAM XIP SECTOR REWRITE)
    ======================================================================================= */
+
+static __attribute__((always_inline)) inline bool SM_RamWaitFlag(volatile uint32_t *reg,
+                                                                 uint32_t mask,
+                                                                 uint32_t expected,
+                                                                 uint32_t maxLoops)
+{
+    while (((*reg) & mask) != expected)
+    {
+        if (maxLoops == 0U)
+        {
+            return false;
+        }
+        maxLoops--;
+    }
+    return true;
+}
+
+static __attribute__((always_inline)) inline bool SM_RamAutoPollSr1(uint32_t match,
+                                                                    uint32_t mask,
+                                                                    uint32_t maxLoops)
+{
+    if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_BUSY, 0U, SM_RAMFUNC_GUARD_SHORT))
+    {
+        return false;
+    }
+
+    QUADSPI->PSMAR = match;
+    QUADSPI->PSMKR = mask;
+    QUADSPI->PIR   = 0x10U;
+    QUADSPI->CR    = (QUADSPI->CR & ~QUADSPI_CR_PMM) | QUADSPI_CR_APMS;
+    QUADSPI->DLR   = 0U; /* 1 byte SR1 */
+    QUADSPI->FCR   = QUADSPI_FCR_CSMF | QUADSPI_FCR_CTCF | QUADSPI_FCR_CTEF;
+    QUADSPI->CCR   = (2UL << QUADSPI_CCR_FMODE_Pos) |
+                     QSPI_DATA_1_LINE |
+                     QSPI_INSTRUCTION_1_LINE |
+                     W25Q64_CMD_READ_STATUS_REG1;
+
+    if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_SMF, QUADSPI_SR_SMF, maxLoops))
+    {
+        return false;
+    }
+
+    QUADSPI->FCR = QUADSPI_FCR_CSMF;
+    return SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_BUSY, 0U, SM_RAMFUNC_GUARD_SHORT);
+}
+
+static __attribute__((always_inline)) inline bool SM_RamWriteEnable(void)
+{
+    if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_BUSY, 0U, SM_RAMFUNC_GUARD_SHORT))
+    {
+        return false;
+    }
+
+    QUADSPI->FCR = QUADSPI_FCR_CTCF | QUADSPI_FCR_CTEF;
+    QUADSPI->CCR = QSPI_INSTRUCTION_1_LINE | W25Q64_CMD_WRITE_ENABLE;
+
+    if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_TCF, QUADSPI_SR_TCF, SM_RAMFUNC_GUARD_SHORT))
+    {
+        return false;
+    }
+
+    QUADSPI->FCR = QUADSPI_FCR_CTCF;
+    return SM_RamAutoPollSr1(W25Q64_SR1_WEL_MASK, W25Q64_SR1_WEL_MASK, SM_RAMFUNC_GUARD_SHORT);
+}
+
+/**
+  * @brief  Borra un sector de 4 KB y programa hasta 256 bytes en la W25Q64JV mientras
+  *         el sistema corre en modo QSPI XIP (0x90000000).
+  * @note   Esta funcion se ejecuta 100% desde DTCMRAM (.RamFunc @ 0x20000000) sin
+  *         invocar ninguna funcion de HAL ni libc en Flash externa:
+  *         1) Deshabilita IRQs y cierra MPU Region 1 (cero lecturas especulativas).
+  *         2) Aborta Memory-Mapped, borra sector (0x20) y programa pagina (0x02).
+  *         3) Restaura exactamente ABR/CR/CCR (0xEB Quad I/O XIP), reabre MPU Region 1,
+  *            invalida lineas de D-Cache del sector escrito y rehabilita IRQs.
+  */
+static __attribute__((section(".RamFunc"), noinline, aligned(4)))
+W25Q64_StatusTypeDef Storage_XipRewriteSectorRam(uint32_t sectorAddr,
+                                                 const uint8_t *pData,
+                                                 uint32_t length,
+                                                 SM_XipWriteDiag_t *pDiag)
+{
+    uint8_t localBuf[W25Q64_PAGE_SIZE_BYTES];
+    for (uint32_t i = 0U; i < length; i++)
+    {
+        localBuf[i] = pData[i];
+        __asm__ volatile("" ::: "memory");
+    }
+
+    /* Guardar configuracion activa de QUADSPI XIP antes de salir de Memory-Mapped */
+    const uint32_t savedCr  = QUADSPI->CR;
+    const uint32_t savedAbr = QUADSPI->ABR;
+    const uint32_t savedCcr = QUADSPI->CCR;
+
+    W25Q64_StatusTypeDef result    = W25Q64_OK;
+    uint8_t              failStage = 0U;
+    uint32_t             failSr    = 0U;
+    uint32_t             failCr    = 0U;
+
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    __DSB();
+    __ISB();
+
+    /* 1. Cerrar MPU Region 1 (0x90000000, 8 MB) para impedir prefetch especulativo */
+    __DMB();
+    MPU->CTRL &= ~MPU_CTRL_ENABLE_Msk;
+    MPU->RNR   = MPU_REGION_NUMBER1;
+    MPU->RASR &= ~MPU_RASR_ENABLE_Msk;
+    MPU->CTRL |= MPU_CTRL_ENABLE_Msk | MPU_CTRL_PRIVDEFENA_Msk;
+    __DSB();
+    __ISB();
+
+    /* 2. Salir de modo Memory-Mapped XIP (STM32H750 RM0433 + vaciado de FIFO XIP):
+     *    Al abortar XIP con prefetch activo (FLEVEL > 0), TCF sube y ABORT cae a 0 pero
+     *    BUSY permanece en 1 mientras queden bytes en la FIFO; deshabilitar EN=0 vacia
+     *    la FIFO de prefetch (FLEVEL->0, BUSY->0) conservando DCR/PRESCALER/FTHRES. */
+    if ((QUADSPI->SR & QUADSPI_SR_BUSY) != 0U)
+    {
+        QUADSPI->CR |= QUADSPI_CR_ABORT;
+        (void)SM_RamWaitFlag(&QUADSPI->CR, QUADSPI_CR_ABORT, 0U, SM_RAMFUNC_GUARD_SHORT);
+    }
+    QUADSPI->FCR = QUADSPI_FCR_CTOF | QUADSPI_FCR_CSMF | QUADSPI_FCR_CTCF | QUADSPI_FCR_CTEF;
+    QUADSPI->CR &= ~QUADSPI_CR_EN;
+    __DSB();
+    if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_BUSY, 0U, SM_RAMFUNC_GUARD_SHORT))
+    {
+        result    = W25Q64_ERR_TIMEOUT;
+        failStage = 1U;
+        failSr    = QUADSPI->SR;
+        failCr    = QUADSPI->CR;
+    }
+    QUADSPI->CCR &= ~QUADSPI_CCR_FMODE;
+    QUADSPI->CR  |= QUADSPI_CR_EN;
+    __DSB();
+
+    /* 3. Write Enable (0x06) + Sector Erase 4 KB (0x20) + Auto-Poll BUSY=0 */
+    if (result == W25Q64_OK)
+    {
+        if (!SM_RamWriteEnable())
+        {
+            result    = W25Q64_ERR_TIMEOUT;
+            failStage = 2U;
+            failSr    = QUADSPI->SR;
+            failCr    = QUADSPI->CR;
+        }
+        else
+        {
+            QUADSPI->FCR = QUADSPI_FCR_CTCF | QUADSPI_FCR_CTEF;
+            QUADSPI->CCR = QSPI_ADDRESS_24_BITS |
+                           QSPI_ADDRESS_1_LINE |
+                           QSPI_INSTRUCTION_1_LINE |
+                           W25Q64_CMD_SECTOR_ERASE_4K;
+            QUADSPI->AR  = sectorAddr;
+
+            if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_TCF, QUADSPI_SR_TCF, SM_RAMFUNC_GUARD_SHORT))
+            {
+                result    = W25Q64_ERR_TIMEOUT;
+                failStage = 3U;
+                failSr    = QUADSPI->SR;
+                failCr    = QUADSPI->CR;
+            }
+            else
+            {
+                QUADSPI->FCR = QUADSPI_FCR_CTCF;
+                if (!SM_RamAutoPollSr1(0U, W25Q64_SR1_BUSY_MASK, SM_RAMFUNC_GUARD_ERASE))
+                {
+                    result    = W25Q64_ERR_TIMEOUT;
+                    failStage = 4U;
+                    failSr    = QUADSPI->SR;
+                    failCr    = QUADSPI->CR;
+                }
+            }
+        }
+    }
+
+    /* 4. Write Enable (0x06) + Page Program (0x02) + Auto-Poll BUSY=0 */
+    if (result == W25Q64_OK)
+    {
+        if (!SM_RamWriteEnable())
+        {
+            result    = W25Q64_ERR_TIMEOUT;
+            failStage = 5U;
+            failSr    = QUADSPI->SR;
+            failCr    = QUADSPI->CR;
+        }
+        else
+        {
+            QUADSPI->DLR = length - 1U;
+            QUADSPI->FCR = QUADSPI_FCR_CTCF | QUADSPI_FCR_CTEF;
+            QUADSPI->CCR = QSPI_DATA_1_LINE |
+                           QSPI_ADDRESS_24_BITS |
+                           QSPI_ADDRESS_1_LINE |
+                           QSPI_INSTRUCTION_1_LINE |
+                           W25Q64_CMD_PAGE_PROGRAM;
+            QUADSPI->AR  = sectorAddr;
+
+            for (uint32_t i = 0U; i < length; i++)
+            {
+                if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_FTF, QUADSPI_SR_FTF, SM_RAMFUNC_GUARD_SHORT))
+                {
+                    result    = W25Q64_ERR_TIMEOUT;
+                    failStage = 6U;
+                    failSr    = QUADSPI->SR;
+                    failCr    = QUADSPI->CR;
+                    break;
+                }
+                *(__IO uint8_t *)(&QUADSPI->DR) = localBuf[i];
+            }
+
+            if (result == W25Q64_OK)
+            {
+                if (!SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_TCF, QUADSPI_SR_TCF, SM_RAMFUNC_GUARD_SHORT))
+                {
+                    result    = W25Q64_ERR_TIMEOUT;
+                    failStage = 7U;
+                    failSr    = QUADSPI->SR;
+                    failCr    = QUADSPI->CR;
+                }
+                else
+                {
+                    QUADSPI->FCR = QUADSPI_FCR_CTCF;
+                    if (!SM_RamAutoPollSr1(0U, W25Q64_SR1_BUSY_MASK, SM_RAMFUNC_GUARD_SHORT))
+                    {
+                        result    = W25Q64_ERR_TIMEOUT;
+                        failStage = 8U;
+                        failSr    = QUADSPI->SR;
+                        failCr    = QUADSPI->CR;
+                    }
+                }
+            }
+        }
+    }
+
+    /* 5. Restaurar siempre el modo Memory-Mapped XIP (0xEB Quad I/O) */
+    if ((QUADSPI->SR & QUADSPI_SR_BUSY) != 0U)
+    {
+        QUADSPI->CR |= QUADSPI_CR_ABORT;
+        (void)SM_RamWaitFlag(&QUADSPI->SR, QUADSPI_SR_BUSY, 0U, SM_RAMFUNC_GUARD_SHORT);
+    }
+    QUADSPI->FCR = QUADSPI_FCR_CTOF | QUADSPI_FCR_CSMF | QUADSPI_FCR_CTCF | QUADSPI_FCR_CTEF;
+    QUADSPI->CR  = savedCr & ~(QUADSPI_CR_ABORT | QUADSPI_CR_APMS | QUADSPI_CR_TCEN);
+    QUADSPI->ABR = savedAbr;
+    QUADSPI->CCR = savedCcr;
+    __DSB();
+    __ISB();
+
+    /* 6. Reabrir MPU Region 1 (0x90000000, 8 MB Cacheable/Exec) */
+    __DMB();
+    MPU->CTRL &= ~MPU_CTRL_ENABLE_Msk;
+    MPU->RNR   = MPU_REGION_NUMBER1;
+    MPU->RASR |= MPU_RASR_ENABLE_Msk;
+    MPU->CTRL |= MPU_CTRL_ENABLE_Msk | MPU_CTRL_PRIVDEFENA_Msk;
+    __DSB();
+    __ISB();
+
+    /* 7. Invalidar lineas de L1 D-Cache correspondientes al sector reescrito en 0x90xxxxxx */
+    uint32_t invAddr = (W25Q64_MEMORY_MAPPED_BASE_ADDR + sectorAddr) & ~31U;
+    uint32_t invEnd  = (W25Q64_MEMORY_MAPPED_BASE_ADDR + sectorAddr + length + 31U) & ~31U;
+    __DSB();
+    while (invAddr < invEnd)
+    {
+        SCB->DCIMVAC = invAddr;
+        invAddr += 32U;
+    }
+    __DSB();
+    __ISB();
+
+    /* 8. Rehabilitar interrupciones y reportar diagnostico */
+    __set_PRIMASK(primask);
+
+    if (pDiag != NULL)
+    {
+        pDiag->status    = result;
+        pDiag->failStage = failStage;
+        pDiag->failSr    = failSr;
+        pDiag->failCr    = failCr;
+    }
+    return result;
+}
 
 static void Storage_SetQspiMpuAccess(StorageManager_HandleTypeDef *pMgr, bool enable)
 {
@@ -281,12 +571,31 @@ W25Q64_StatusTypeDef StorageManager_WriteCalib(StorageManager_HandleTypeDef *pMg
         return W25Q64_ERR_PARAM;
     }
 
+    const uint32_t calibAddr = pMgr->pInit->calibSectorAddr & ~(W25Q64_SECTOR_SIZE_BYTES - 1U);
+
     if (pMgr->hFlash.mode == W25Q64_MODE_MEMORY_MAPPED)
     {
-        return W25Q64_ERR_STATE;
+        if (length > W25Q64_PAGE_SIZE_BYTES || calibAddr < SM_XIP_MIN_SAFE_ADDR)
+        {
+            return W25Q64_ERR_ADDR;
+        }
+
+        SM_XipWriteDiag_t diag = {0};
+        W25Q64_StatusTypeDef status = Storage_XipRewriteSectorRam(calibAddr, (const uint8_t *)pData, length, &diag);
+        if (status != W25Q64_OK)
+        {
+            Console_Printf("[STORAGE-XIP] WriteCalib fallo en etapa %u (SR=0x%08lX, CR=0x%08lX)\r\n",
+                           (unsigned int)diag.failStage,
+                           (unsigned long)diag.failSr,
+                           (unsigned long)diag.failCr);
+            return status;
+        }
+
+        /* Verificacion post-escritura leyendo directamente desde el espacio XIP (D-Cache ya invalidado) */
+        const void *pXipVerify = (const void *)(uintptr_t)(W25Q64_MEMORY_MAPPED_BASE_ADDR + calibAddr);
+        return (memcmp(pXipVerify, pData, length) == 0) ? W25Q64_OK : W25Q64_ERR_COMM;
     }
 
-    const uint32_t calibAddr = pMgr->pInit->calibSectorAddr & ~(W25Q64_SECTOR_SIZE_BYTES - 1U);
     W25Q64_StatusTypeDef status = W25Q64_EraseSector4K(&pMgr->hFlash, calibAddr);
     if (status != W25Q64_OK)
     {

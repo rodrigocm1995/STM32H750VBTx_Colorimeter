@@ -39,7 +39,7 @@ extern "C" {
 #define BOARD_OPT4048_WHITE_REF_Y         (3500.0f)             /* Respaldo 4x Nichia 519A */
 
 #define BOARD_UI_REFRESH_PERIOD_MS        (50U)                 /* Periodo nominal de UI (reactivo a muestras) */
-#define BOARD_UI_DEFAULT_BRIGHTNESS       (100U)                /* Backlight digital ON */
+#define BOARD_UI_DEFAULT_BRIGHTNESS       (85U)                 /* Backlight PWM TIM3_CH4 al 85% */
 
 /* =======================================================================================
    DECLARACIONES EXTERNAS DE CONFIGURACION INMUTABLE EN FLASH (.rodata)

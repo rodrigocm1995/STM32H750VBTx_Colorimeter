@@ -17,6 +17,7 @@
 #include "lvgl_port.h"
 #include "spi.h"
 #include "storage_manager.h"
+#include "tim.h"
 #include "ui_manager.h"
 #include "usart.h"
 
@@ -38,6 +39,7 @@ int main(void)
     MX_SPI1_Init();
     MX_I2C1_Init();
     MX_I2C2_Init();
+    MX_TIM3_Init();
     MX_USART1_UART_Init();
 
     Console_Init(&huart1);
