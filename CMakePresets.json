@@ -6,7 +6,7 @@
             "hidden": true,
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
-		    "toolchainFile": "${sourceDir}/cmake/gcc-arm-none-eabi.cmake",
+            "toolchainFile": "${sourceDir}/cmake/gcc-arm-none-eabi.cmake",
             "cacheVariables": {
             }
         },
@@ -14,14 +14,40 @@
             "name": "Debug",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "COLORIMETER_TARGET": "APP_INTERNAL"
             }
         },
         {
             "name": "Release",
             "inherits": "default",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release"
+                "CMAKE_BUILD_TYPE": "Release",
+                "COLORIMETER_TARGET": "APP_INTERNAL"
+            }
+        },
+        {
+            "name": "Bootloader",
+            "inherits": "default",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "COLORIMETER_TARGET": "BOOTLOADER"
+            }
+        },
+        {
+            "name": "App_XIP",
+            "inherits": "default",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "COLORIMETER_TARGET": "APP_XIP"
+            }
+        },
+        {
+            "name": "ExternalLoader",
+            "inherits": "default",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "COLORIMETER_TARGET": "EXTERNAL_LOADER"
             }
         }
     ],
@@ -33,6 +59,18 @@
         {
             "name": "Release",
             "configurePreset": "Release"
+        },
+        {
+            "name": "Bootloader",
+            "configurePreset": "Bootloader"
+        },
+        {
+            "name": "App_XIP",
+            "configurePreset": "App_XIP"
+        },
+        {
+            "name": "ExternalLoader",
+            "configurePreset": "ExternalLoader"
         }
     ]
 }
