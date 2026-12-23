@@ -241,6 +241,16 @@ SECTIONS
     . = ALIGN(8);
   } >DTCMRAM
 
+  /* Non-cacheable DMA buffers in Domain D2 SRAM (native to DMA1/DMA2, inaccessible in DTCMRAM) */
+  .dma_buffer (NOLOAD) : ALIGN(32)
+  {
+    _sdma_buffer = .;
+    *(.dma_buffer)
+    *(.dma_buffer*)
+    . = ALIGN(32);
+    _edma_buffer = .;
+  } >RAM_D2
+
 
 
   /* Remove information from the standard libraries */

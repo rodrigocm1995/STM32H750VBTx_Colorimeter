@@ -9,6 +9,7 @@
 #define BOARD_CONFIG_H_
 
 #include "main.h"
+#include "HMI_Manager.h"
 #include "storage_manager.h"
 
 #ifdef __cplusplus
@@ -16,13 +17,28 @@ extern "C" {
 #endif
 
 /* =======================================================================================
+   ATRIBUTO Y REGION DE MEMORIA DMA NON-CACHEABLE (RAM_D2: 0x30000000, 256 KB)
+   ======================================================================================= */
+#define BOARD_DMA_RAM_BASE_ADDR           (0x30000000U)
+#define BOARD_DMA_BUFFER                  __attribute__((section(".dma_buffer"), aligned(32)))
+
+/* =======================================================================================
    MAPA DE SECTORES RESERVADOS EN FLASH EXTERNA W25Q64JV (8 MB: 0x000000 .. 0x7FFFFF)
    ======================================================================================= */
 #define BOARD_QSPI_CALIB_SECTOR_ADDR      (0x007FE000U) /* Penultimo sector 4 KB: Calib W/K */
 #define BOARD_QSPI_SELFTEST_SECTOR_ADDR   (0x007FF000U) /* Ultimo sector 4 KB: Self-Test    */
 
-/* Declaraciones externas de configuracion inmutable en Flash (.rodata) */
+/* =======================================================================================
+   DECLARACIONES EXTERNAS DE CONFIGURACION INMUTABLE EN FLASH (.rodata)
+   ======================================================================================= */
 extern const StorageManager_InitTypeDef g_boardStorageConfig;
+extern const ST7796S_InitTypeDef        g_boardLcdConfig;
+extern const HMI_Manager_InitTypeDef    g_boardHmiConfig;
+
+/* =======================================================================================
+   INICIALIZACION DE MEMORIA DE PLACA (RELOJ RAM_D2 + MPU REGION 2)
+   ======================================================================================= */
+void Board_InitDmaMemory(void);
 
 #ifdef __cplusplus
 }

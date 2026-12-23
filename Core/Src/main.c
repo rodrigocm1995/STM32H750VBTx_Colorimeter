@@ -29,6 +29,7 @@
 /* USER CODE BEGIN Includes */
 #include "board_config.h"
 #include "console_uart.h"
+#include "HMI_Manager.h"
 #include "storage_manager.h"
 /* USER CODE END Includes */
 
@@ -51,6 +52,7 @@
 
 /* USER CODE BEGIN PV */
 static StorageManager_HandleTypeDef hStorage;
+static HMI_Manager_HandleTypeDef    hHmi;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -103,6 +105,7 @@ int main(void)
   MX_I2C1_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
+  Board_InitDmaMemory();
   Console_Init(&huart1);
   HAL_Delay(300U);
 
@@ -110,13 +113,18 @@ int main(void)
   Console_Printf("    STM32H750 Colorimeter 2.0 Hub Started         \r\n");
   Console_Printf("==================================================\r\n\r\n");
 
-  if (StorageManager_Init(&hStorage, &g_boardStorageConfig) == W25Q64_OK)
+  if (StorageManager_Init(&hStorage, &g_boardStorageConfig) != W25Q64_OK)
   {
-    (void)StorageManager_RunSelfTest(&hStorage);
+    Console_Printf("MAIN WARN: W25Q64JV QSPI no disponible.\r\n");
+  }
+
+  if (HMI_Manager_Init(&hHmi, &g_boardHmiConfig) == HMI_OK)
+  {
+    (void)HMI_Manager_RunSelfTest(&hHmi);
   }
   else
   {
-    Console_Printf("MAIN WARN: W25Q64JV QSPI no disponible.\r\n");
+    Console_Printf("MAIN WARN: Display ST7796S no disponible.\r\n");
   }
   /* USER CODE END 2 */
 
@@ -190,7 +198,15 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
+{
+  HMI_Manager_SPI_TxCpltCallback(&hHmi, hspi);
+}
 
+void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi)
+{
+  HMI_Manager_SPI_ErrorCallback(&hHmi, hspi);
+}
 /* USER CODE END 4 */
 
  /* MPU Configuration */
