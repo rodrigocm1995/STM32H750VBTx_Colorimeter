@@ -180,6 +180,16 @@ SECTIONS
     . = ALIGN(8);
   } >DTCMRAM
 
+  /* High-speed cacheable AXI SRAM (512 KB @ 0x24000000) for LVGL heap and large UI pools */
+  .axi_sram (NOLOAD) : ALIGN(32)
+  {
+    _saxi_sram = .;
+    *(.axi_sram)
+    *(.axi_sram*)
+    . = ALIGN(32);
+    _eaxi_sram = .;
+  } >RAM
+
   /* Non-cacheable DMA buffers in Domain D2 SRAM (native to DMA1/DMA2, MPU Region 2) */
   .dma_buffer (NOLOAD) : ALIGN(32)
   {

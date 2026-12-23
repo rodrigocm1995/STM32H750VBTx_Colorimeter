@@ -11,6 +11,7 @@ extern QSPI_HandleTypeDef hqspi;
 extern SPI_HandleTypeDef  hspi1;
 extern I2C_HandleTypeDef  hi2c1;
 extern I2C_HandleTypeDef  hi2c2;
+extern TIM_HandleTypeDef  htim3;
 
 /* =======================================================================================
    CONFIGURACION INMUTABLE DEL SUBSISTEMA DE ALMACENAMIENTO QSPI (.rodata)
@@ -35,9 +36,11 @@ const ST7796S_InitTypeDef g_boardLcdConfig = {
         .dcPin   = LCD_DC_Pin,
         .rstPort = LCD_RST_GPIO_Port,  /* PB0 */
         .rstPin  = LCD_RST_Pin,
-        .blPort  = LCD_BL_GPIO_Port,   /* PB1 (GPIO digital On/Off) */
+        .blPort  = LCD_BL_GPIO_Port,   /* PB1 (TIM3_CH4 PWM 1 kHz) */
         .blPin   = LCD_BL_Pin
     },
+    .pHTimBl     = &htim3,
+    .channelBl   = TIM_CHANNEL_4,      /* TIM3_CH4 en PB1 (AF2) */
     .width       = ST7796S_TFTWIDTH,
     .height      = ST7796S_TFTHEIGHT,
     .orientation = ST7796S_ORIENTATION_LANDSCAPE,
@@ -73,8 +76,14 @@ const ColorMonitor_InitTypeDef g_boardColorConfig = {
     .devAddress     = BOARD_OPT4048_I2C_ADDR,
     .samplePeriodMs = BOARD_OPT4048_SAMPLE_MS,
     .range          = OPT4048_RANGE_AUTO,
-    .convTime       = OPT4048_CONV_TIME_50_MS,
+    .convTime       = OPT4048_CONV_TIME_200_MS,
     .whiteRefY      = BOARD_OPT4048_WHITE_REF_Y
+};
+
+const UIManager_InitTypeDef g_boardUiConfig = {
+    .pHmiConfig        = &g_boardHmiConfig,
+    .refreshPeriodMs   = BOARD_UI_REFRESH_PERIOD_MS,
+    .defaultBrightness = BOARD_UI_DEFAULT_BRIGHTNESS
 };
 
 /* =======================================================================================
