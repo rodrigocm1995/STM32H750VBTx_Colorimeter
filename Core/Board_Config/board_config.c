@@ -9,6 +9,7 @@
 
 extern QSPI_HandleTypeDef hqspi;
 extern SPI_HandleTypeDef  hspi1;
+extern I2C_HandleTypeDef  hi2c1;
 
 /* =======================================================================================
    CONFIGURACION INMUTABLE DEL SUBSISTEMA DE ALMACENAMIENTO QSPI (.rodata)
@@ -42,8 +43,24 @@ const ST7796S_InitTypeDef g_boardLcdConfig = {
     .isIps       = true                /* Panel IPS Waveshare 3.5" requiere INVON */
 };
 
+/* =======================================================================================
+   CONFIGURACION INMUTABLE DEL PANEL TACTIL FT6336U (.rodata)
+   I2C1 (PB8=SCL, PB9=SDA @ 400 kHz) + TP_RST (PE7), direccion 7-bit 0x38
+   ======================================================================================= */
+const FT6336U_InitTypeDef g_boardTouchConfig = {
+    .pHI2c      = &hi2c1,
+    .devAddress = FT6336U_I2C_DEFAULT_ADDR,
+    .pins       = {
+        .rstPort = TP_RST_GPIO_Port,   /* PE7 */
+        .rstPin  = TP_RST_Pin,
+        .intPort = NULL,               /* Modo Polling */
+        .intPin  = 0U
+    }
+};
+
 const HMI_Manager_InitTypeDef g_boardHmiConfig = {
-    .pLcdInit = &g_boardLcdConfig
+    .pLcdInit   = &g_boardLcdConfig,
+    .pTouchInit = &g_boardTouchConfig
 };
 
 /* =======================================================================================

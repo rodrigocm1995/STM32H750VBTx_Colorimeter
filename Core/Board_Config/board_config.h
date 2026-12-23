@@ -33,6 +33,7 @@ extern "C" {
    ======================================================================================= */
 extern const StorageManager_InitTypeDef g_boardStorageConfig;
 extern const ST7796S_InitTypeDef        g_boardLcdConfig;
+extern const FT6336U_InitTypeDef        g_boardTouchConfig;
 extern const HMI_Manager_InitTypeDef    g_boardHmiConfig;
 
 /* =======================================================================================
