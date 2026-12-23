@@ -57,14 +57,16 @@ Pines **verificados físicamente por continuidad** en la FK750M1-VBT6 (reservar 
 | **`PB0`** | **`LCD_RST`** | `GPIO_Output` | Push-Pull, inicial `High` | `Low` | Reset hardware del ST7796S (activo en bajo) |
 | **`PB1`** | **`LCD_BL`** | `GPIO_Output` *(o `TIM3_CH4` PWM)* | Push-Pull *(o PWM 1–5 kHz)* | `Low` | Encendido/brillo de retroiluminación |
 
-### 2.3. Bus I2C Compartido: Sensor `OPT4048` (`0x44`) + Touch `FT6336U` (`0x38`)
+### 2.3. Buses I2C Separados: Touch `FT6336U` (`I2C1`) y Sensor `OPT4048` (`I2C2`)
 
 | Pin MCU | Etiqueta (`User Label`) | Función / Periférico | Modo / Configuración | Velocidad GPIO | Notas |
 | :---: | :--- | :--- | :--- | :---: | :--- |
-| **`PB8`** *(mover desde PB6)* | — | `I2C1_SCL` (`AF4`) | `Alternate Function Open-Drain` | `High` | Pull-ups externos `4.7 kΩ` a `3.3 V` |
-| **`PB9`** *(mover desde PB7)* | — | `I2C1_SDA` (`AF4`) | `Alternate Function Open-Drain` | `High` | Pull-ups externos `4.7 kΩ` a `3.3 V` |
-| **`PE7`** | **`TP_RST`** | `GPIO_Output` | Push-Pull, inicial `High` | `Low` | Reset hardware del controlador táctil FT6336U |
-| *(Opcional)* | `TP_INT` | `GPIO_Input` / `EXTI` | Input con Pull-Up | `Low` | No obligatorio si se lee por *polling* desde LVGL |
+| **`PB8`** *(mover desde PB6)* | — | `I2C1_SCL` (`AF4`) | `Alternate Function Open-Drain` | `Low/High` | Bus dedicado **Touch `FT6336U` (`0x38`)** |
+| **`PB9`** *(mover desde PB7)* | — | `I2C1_SDA` (`AF4`) | `Alternate Function Open-Drain` | `Low/High` | Pull-ups integrados en PCB del display |
+| **`PE7`** | **`TP_RST`** | `GPIO_Output` | Push-Pull, inicial `Low` | `Low` | Reset hardware del FT6336U (`300 ms` boot) |
+| **`PB10`** | — | `I2C2_SCL` (`AF4`) | `Alternate Function Open-Drain` | `Low` | Bus dedicado **Sensor `OPT4048` (`0x44`) @ 100 kHz** |
+| **`PB11`** | — | `I2C2_SDA` (`AF4`) | `Alternate Function Open-Drain` | `Low` | Aislado del sondeo táctil (`Timing = 0x307075B1`) |
+| *(Opcional)* | `TP_INT` | `GPIO_Input` / `EXTI` | Input con Pull-Up | `Low` | No obligatorio en modo *polling* |
 
 > [!IMPORTANT]
 > **Por qué `PB8`/`PB9` para `I2C1`:** libera completamente **`PB6`** para `QUADSPI_BK1_NCS` (conectado físicamente a la W25Q64 en la FK750M1-VBT6) y además mantiene exactamente los mismos pines `I2C1` (`PB8`/`PB9`) que usabas en tu NUCLEO-F303RE.

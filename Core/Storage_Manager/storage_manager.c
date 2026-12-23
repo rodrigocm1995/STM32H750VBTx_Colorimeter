@@ -232,6 +232,38 @@ W25Q64_StatusTypeDef StorageManager_RunSelfTest(StorageManager_HandleTypeDef *pM
     return (xipErrors == 0U && exitOk) ? W25Q64_OK : W25Q64_ERR_COMM;
 }
 
+W25Q64_StatusTypeDef StorageManager_ReadCalib(StorageManager_HandleTypeDef *pMgr,
+                                              void *pBuf, uint32_t length)
+{
+    if (pMgr == NULL || !pMgr->isReady || pMgr->pInit == NULL ||
+        pBuf == NULL || length == 0U || length > W25Q64_SECTOR_SIZE_BYTES)
+    {
+        return W25Q64_ERR_PARAM;
+    }
+
+    const uint32_t calibAddr = pMgr->pInit->calibSectorAddr & ~(W25Q64_SECTOR_SIZE_BYTES - 1U);
+    return W25Q64_ReadQuad(&pMgr->hFlash, calibAddr, (uint8_t *)pBuf, length);
+}
+
+W25Q64_StatusTypeDef StorageManager_WriteCalib(StorageManager_HandleTypeDef *pMgr,
+                                               const void *pData, uint32_t length)
+{
+    if (pMgr == NULL || !pMgr->isReady || pMgr->pInit == NULL ||
+        pData == NULL || length == 0U || length > W25Q64_SECTOR_SIZE_BYTES)
+    {
+        return W25Q64_ERR_PARAM;
+    }
+
+    const uint32_t calibAddr = pMgr->pInit->calibSectorAddr & ~(W25Q64_SECTOR_SIZE_BYTES - 1U);
+    W25Q64_StatusTypeDef status = W25Q64_EraseSector4K(&pMgr->hFlash, calibAddr);
+    if (status != W25Q64_OK)
+    {
+        return status;
+    }
+
+    return W25Q64_WriteData(&pMgr->hFlash, calibAddr, (const uint8_t *)pData, length);
+}
+
 const W25Q64_HandleTypeDef *StorageManager_GetFlashHandle(const StorageManager_HandleTypeDef *pMgr)
 {
     return (pMgr != NULL && pMgr->isReady) ? &pMgr->hFlash : NULL;

@@ -276,6 +276,29 @@ HMI_StatusTypeDef HMI_Manager_DrawTouchMarker(HMI_Manager_HandleTypeDef *pHmi, u
     return (st == ST7796S_OK) ? HMI_OK : HMI_ERR_DISPLAY;
 }
 
+HMI_StatusTypeDef HMI_Manager_UpdateColorSwatch(HMI_Manager_HandleTypeDef *pHmi, uint8_t r, uint8_t g, uint8_t b)
+{
+    if (pHmi == NULL || !pHmi->isInitialized)
+    {
+        return HMI_ERR_PARAM;
+    }
+
+    uint16_t rgb565 = (uint16_t)((((uint16_t)(r & 0xF8U)) << 8U) |
+                                 (((uint16_t)(g & 0xFCU)) << 3U) |
+                                 (((uint16_t)(b & 0xF8U)) >> 3U));
+
+    uint16_t w = pHmi->hLcd.currentWidth;
+    ST7796S_StatusTypeDef st = ST7796S_FillRectDMA(&pHmi->hLcd,
+                                                   (uint16_t)((w / 2U) + 10U),
+                                                   60U,
+                                                   (uint16_t)((w / 2U) - 30U),
+                                                   100U,
+                                                   rgb565,
+                                                   s_hmiDmaBuffer,
+                                                   sizeof(s_hmiDmaBuffer));
+    return (st == ST7796S_OK) ? HMI_OK : HMI_ERR_DISPLAY;
+}
+
 HMI_StatusTypeDef HMI_Manager_RunSelfTest(HMI_Manager_HandleTypeDef *pHmi)
 {
     if (pHmi == NULL || !pHmi->isInitialized)

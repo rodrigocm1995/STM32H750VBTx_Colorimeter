@@ -10,6 +10,7 @@
 extern QSPI_HandleTypeDef hqspi;
 extern SPI_HandleTypeDef  hspi1;
 extern I2C_HandleTypeDef  hi2c1;
+extern I2C_HandleTypeDef  hi2c2;
 
 /* =======================================================================================
    CONFIGURACION INMUTABLE DEL SUBSISTEMA DE ALMACENAMIENTO QSPI (.rodata)
@@ -61,6 +62,19 @@ const FT6336U_InitTypeDef g_boardTouchConfig = {
 const HMI_Manager_InitTypeDef g_boardHmiConfig = {
     .pLcdInit   = &g_boardLcdConfig,
     .pTouchInit = &g_boardTouchConfig
+};
+
+/* =======================================================================================
+   CONFIGURACION INMUTABLE DEL SENSOR COLORIMETRICO OPT4048 (.rodata)
+   I2C2 dedicado (PB10=SCL, PB11=SDA @ 100 kHz), direccion 7-bit 0x44
+   ======================================================================================= */
+const ColorMonitor_InitTypeDef g_boardColorConfig = {
+    .hi2c           = &hi2c2,
+    .devAddress     = BOARD_OPT4048_I2C_ADDR,
+    .samplePeriodMs = BOARD_OPT4048_SAMPLE_MS,
+    .range          = OPT4048_RANGE_AUTO,
+    .convTime       = OPT4048_CONV_TIME_50_MS,
+    .whiteRefY      = BOARD_OPT4048_WHITE_REF_Y
 };
 
 /* =======================================================================================

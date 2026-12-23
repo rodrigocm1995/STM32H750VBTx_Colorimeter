@@ -9,6 +9,7 @@
 #define BOARD_CONFIG_H_
 
 #include "main.h"
+#include "color_monitor.h"
 #include "HMI_Manager.h"
 #include "storage_manager.h"
 
@@ -29,12 +30,20 @@ extern "C" {
 #define BOARD_QSPI_SELFTEST_SECTOR_ADDR   (0x007FF000U) /* Ultimo sector 4 KB: Self-Test    */
 
 /* =======================================================================================
+   CONSTANTES DE CONFIGURACION DEL SENSOR OPT4048 (BUS I2C2 DEDICADO: PB10/PB11)
+   ======================================================================================= */
+#define BOARD_OPT4048_I2C_ADDR            (OPT4048_ADDRESS_GND) /* 0x44 (7-bit canonica) */
+#define BOARD_OPT4048_SAMPLE_MS           (500U)                /* Reporte cada 500 ms */
+#define BOARD_OPT4048_WHITE_REF_Y         (3500.0f)             /* Respaldo 4x Nichia 519A */
+
+/* =======================================================================================
    DECLARACIONES EXTERNAS DE CONFIGURACION INMUTABLE EN FLASH (.rodata)
    ======================================================================================= */
 extern const StorageManager_InitTypeDef g_boardStorageConfig;
 extern const ST7796S_InitTypeDef        g_boardLcdConfig;
 extern const FT6336U_InitTypeDef        g_boardTouchConfig;
 extern const HMI_Manager_InitTypeDef    g_boardHmiConfig;
+extern const ColorMonitor_InitTypeDef   g_boardColorConfig;
 
 /* =======================================================================================
    INICIALIZACION DE MEMORIA DE PLACA (RELOJ RAM_D2 + MPU REGION 2)
