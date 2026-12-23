@@ -135,6 +135,16 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    uint16_t touchX = 0U;
+    uint16_t touchY = 0U;
+    bool isPressed  = false;
+
+    if (HMI_Manager_GetTouch(&hHmi, &touchX, &touchY, &isPressed) == HMI_OK && isPressed)
+    {
+      (void)HMI_Manager_DrawTouchMarker(&hHmi, touchX, touchY, ST7796S_COLOR_CYAN);
+    }
+
+    HAL_Delay(20U);
   }
   /* USER CODE END 3 */
 }

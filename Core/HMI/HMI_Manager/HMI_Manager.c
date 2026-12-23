@@ -2,23 +2,55 @@
   ******************************************************************************
   * @file           : HMI_Manager.c
   * @brief          : Implementación del coordinador HMI para STM32H750
-  *                   (ST7796S sobre SPI1 @ 25 MHz + DMA1_Stream0 en RAM_D2).
+  *                   (ST7796S SPI1 + DMA1_Stream0 en RAM_D2 y FT6336U I2C1).
   ******************************************************************************
   */
 
 #include "HMI_Manager.h"
 #include "board_config.h"
 #include "console_uart.h"
+#include "i2c_bus.h"
 #include <string.h>
 
 /* ========================================================================== */
 /* BUFFER DMA EN RAM_D2 (NON-CACHEABLE, ALINEADO A 32 BYTES)                  */
 /* 20 filas completas en Landscape (480 x 20 x 2 B = 19,200 B < 65,534 B)     */
 /* ========================================================================== */
-#define HMI_DMA_STRIP_LINES   (20U)
-#define HMI_DMA_BUF_BYTES     (ST7796S_TFTHEIGHT * HMI_DMA_STRIP_LINES * 2U)
+#define HMI_DMA_STRIP_LINES      (20U)
+#define HMI_DMA_BUF_BYTES        (ST7796S_TFTHEIGHT * HMI_DMA_STRIP_LINES * 2U)
+#define HMI_TOUCH_MARKER_SIZE    (6U)
 
 static uint8_t s_hmiDmaBuffer[HMI_DMA_BUF_BYTES] BOARD_DMA_BUFFER;
+
+/* ========================================================================== */
+/* FUNCIONES PRIVADAS AUXILIARES                                              */
+/* ========================================================================== */
+
+static inline uint16_t HMI_InvertAxis(uint16_t coord, uint16_t maxCoord)
+{
+    return (maxCoord >= coord) ? (uint16_t)(maxCoord - coord) : 0U;
+}
+
+static void HMI_ScanI2CBus(I2C_HandleTypeDef *pHI2c)
+{
+    Console_Printf("[HMI-I2C] Escaneando bus I2C1 (7-bit: 0x08..0x77)...\r\n");
+    uint8_t foundDevices = 0U;
+
+    for (uint8_t addr = 0x08U; addr <= 0x77U; addr++)
+    {
+        if (I2C_Bus_IsDeviceReady(pHI2c, addr, 2U, 10U) == HAL_OK)
+        {
+            Console_Printf(" -> Dispositivo I2C detectado: 7-bit 0x%02X (8-bit HAL: 0x%02X)\r\n",
+                           (unsigned int)addr, (unsigned int)(addr << 1U));
+            foundDevices++;
+        }
+    }
+
+    if (foundDevices == 0U)
+    {
+        Console_Printf("[HMI-I2C] AVISO: Ningun dispositivo respondio en I2C1 (revisar PB8/PB9/PE7).\r\n");
+    }
+}
 
 /* ========================================================================== */
 /* IMPLEMENTACIÓN DE LA API PÚBLICA                                           */
@@ -34,15 +66,14 @@ HMI_StatusTypeDef HMI_Manager_Init(HMI_Manager_HandleTypeDef *pHmi, const HMI_Ma
     memset(pHmi, 0, sizeof(*pHmi));
     pHmi->init = *pConfig;
 
+    /* 1. Inicializar Display TFT ST7796S */
     Console_Printf("[HMI] Inicializando TFT ST7796S (SPI1 @ 25 MHz + DMA1_Stream0)...\r\n");
-
     if (ST7796S_Init(&pHmi->hLcd, pConfig->pLcdInit) != ST7796S_OK)
     {
         Console_Printf("[HMI] ERROR: Fallo en ST7796S_Init.\r\n");
         return HMI_ERR_DISPLAY;
     }
 
-    pHmi->isInitialized = true;
     Console_Printf("[HMI] OK | Resolucion: %ux%u | IPS=%u | Orden=%s | DMA Buf @ 0x%08lX (%u B)\r\n",
                    (unsigned int)pHmi->hLcd.currentWidth,
                    (unsigned int)pHmi->hLcd.currentHeight,
@@ -51,6 +82,34 @@ HMI_StatusTypeDef HMI_Manager_Init(HMI_Manager_HandleTypeDef *pHmi, const HMI_Ma
                    (unsigned long)(uintptr_t)s_hmiDmaBuffer,
                    (unsigned int)sizeof(s_hmiDmaBuffer));
 
+    /* 2. Inicializar Panel Táctil Capacitivo FT6336U (degradación controlada si no está conectado) */
+    if (pConfig->pTouchInit != NULL && pConfig->pTouchInit->pHI2c != NULL)
+    {
+        /* Liberar reset físico (TP_RST = PE7) y esperar arranque interno (300 ms) antes de escanear I2C1 */
+        if (pConfig->pTouchInit->pins.rstPort != NULL)
+        {
+            HAL_GPIO_WritePin(pConfig->pTouchInit->pins.rstPort, pConfig->pTouchInit->pins.rstPin, GPIO_PIN_RESET);
+            HAL_Delay(20U);
+            HAL_GPIO_WritePin(pConfig->pTouchInit->pins.rstPort, pConfig->pTouchInit->pins.rstPin, GPIO_PIN_SET);
+            HAL_Delay(300U);
+        }
+
+        HMI_ScanI2CBus(pConfig->pTouchInit->pHI2c);
+
+        if (FT6336U_Init(&pHmi->hTouch, pConfig->pTouchInit) != FT6336U_OK)
+        {
+            Console_Printf("[HMI] AVISO: Controlador tactil FT6336U no detectado en I2C1 (0x38).\r\n");
+        }
+        else
+        {
+            Console_Printf("[HMI] OK | FT6336U listo | ChipID(0xA3)=0x%02X | FirmID(0xA6)=0x%02X | VendID(0xA8)=0x%02X\r\n",
+                           (unsigned int)pHmi->hTouch.chipId,
+                           (unsigned int)pHmi->hTouch.firmId,
+                           (unsigned int)pHmi->hTouch.vendorId);
+        }
+    }
+
+    pHmi->isInitialized = true;
     return HMI_OK;
 }
 
@@ -106,6 +165,115 @@ HMI_StatusTypeDef HMI_Manager_ToggleColorOrder(HMI_Manager_HandleTypeDef *pHmi)
     Console_Printf("[HMI] Orden de color alternado: Modo %s\r\n",
                    pHmi->hLcd.isBgr ? "BGR" : "RGB");
     return HMI_OK;
+}
+
+HMI_StatusTypeDef HMI_Manager_GetTouch(HMI_Manager_HandleTypeDef *pHmi, uint16_t *pX, uint16_t *pY, bool *pIsPressed)
+{
+    if (pHmi == NULL || pX == NULL || pY == NULL || pIsPressed == NULL)
+    {
+        return HMI_ERR_PARAM;
+    }
+
+    *pIsPressed = false;
+
+    if (!pHmi->isInitialized ||
+        pHmi->hLcd.init.width == 0U ||
+        pHmi->hLcd.init.height == 0U ||
+        pHmi->hLcd.currentWidth == 0U ||
+        pHmi->hLcd.currentHeight == 0U)
+    {
+        return HMI_ERR_PARAM;
+    }
+
+    if (!pHmi->hTouch.isInitialized)
+    {
+        return HMI_ERR_TOUCH;
+    }
+
+    FT6336U_TouchData_HandleTypeDef touchData;
+    if (FT6336U_ReadTouch(&pHmi->hTouch, &touchData) != FT6336U_OK)
+    {
+        return HMI_ERR_TOUCH;
+    }
+
+    if (!touchData.isPressed)
+    {
+        return HMI_OK;
+    }
+
+    const uint16_t maxRawX = (uint16_t)(pHmi->hLcd.init.width - 1U);
+    const uint16_t maxRawY = (uint16_t)(pHmi->hLcd.init.height - 1U);
+
+    uint16_t rawX    = touchData.points[0].x;
+    uint16_t rawY    = touchData.points[0].y;
+    uint16_t screenX = rawX;
+    uint16_t screenY = rawY;
+
+    switch (pHmi->hLcd.init.orientation)
+    {
+        case ST7796S_ORIENTATION_PORTRAIT:
+            screenX = rawX;
+            screenY = rawY;
+            break;
+
+        case ST7796S_ORIENTATION_LANDSCAPE:
+            screenX = rawY;
+            screenY = HMI_InvertAxis(rawX, maxRawX);
+            break;
+
+        case ST7796S_ORIENTATION_PORTRAIT_INVERTED:
+            screenX = HMI_InvertAxis(rawX, maxRawX);
+            screenY = HMI_InvertAxis(rawY, maxRawY);
+            break;
+
+        case ST7796S_ORIENTATION_LANDSCAPE_INVERTED:
+            screenX = HMI_InvertAxis(rawY, maxRawY);
+            screenY = rawX;
+            break;
+
+        default:
+            break;
+    }
+
+    if (screenX >= pHmi->hLcd.currentWidth)
+    {
+        screenX = (uint16_t)(pHmi->hLcd.currentWidth - 1U);
+    }
+    if (screenY >= pHmi->hLcd.currentHeight)
+    {
+        screenY = (uint16_t)(pHmi->hLcd.currentHeight - 1U);
+    }
+
+    Console_Printf("TOUCH: Raw(%u, %u) -> Screen(%u, %u)\r\n",
+                   (unsigned int)rawX, (unsigned int)rawY,
+                   (unsigned int)screenX, (unsigned int)screenY);
+
+    *pX         = screenX;
+    *pY         = screenY;
+    *pIsPressed = true;
+
+    return HMI_OK;
+}
+
+HMI_StatusTypeDef HMI_Manager_DrawTouchMarker(HMI_Manager_HandleTypeDef *pHmi, uint16_t x, uint16_t y, uint16_t rgb565Color)
+{
+    if (pHmi == NULL || !pHmi->isInitialized)
+    {
+        return HMI_ERR_PARAM;
+    }
+
+    uint16_t half = HMI_TOUCH_MARKER_SIZE / 2U;
+    uint16_t x0   = (x >= half) ? (uint16_t)(x - half) : 0U;
+    uint16_t y0   = (y >= half) ? (uint16_t)(y - half) : 0U;
+
+    ST7796S_StatusTypeDef st = ST7796S_FillRectDMA(&pHmi->hLcd,
+                                                   x0, y0,
+                                                   HMI_TOUCH_MARKER_SIZE,
+                                                   HMI_TOUCH_MARKER_SIZE,
+                                                   rgb565Color,
+                                                   s_hmiDmaBuffer,
+                                                   sizeof(s_hmiDmaBuffer));
+    return (st == ST7796S_OK) ? HMI_OK : HMI_ERR_DISPLAY;
 }
 
 HMI_StatusTypeDef HMI_Manager_RunSelfTest(HMI_Manager_HandleTypeDef *pHmi)
@@ -164,10 +332,10 @@ HMI_StatusTypeDef HMI_Manager_RunSelfTest(HMI_Manager_HandleTypeDef *pHmi)
                        (unsigned long)elapsedMs,
                        mbPerSec,
                        (unsigned long)irqsFired);
-        HAL_Delay(450U);
+        HAL_Delay(250U);
     }
 
-    /* Patron geometrico de verificacion visual (header, tarjetas y area inferior) */
+    /* Patron geometrico de verificacion visual + lienzo interactivo tactil */
     ST7796S_StatusTypeDef st = ST7796S_OK;
     st |= ST7796S_FillRectDMA(&pHmi->hLcd, 0U, 0U, w, 40U,
                               ST7796S_COLOR_NAVY, s_hmiDmaBuffer, sizeof(s_hmiDmaBuffer));
@@ -178,9 +346,13 @@ HMI_StatusTypeDef HMI_Manager_RunSelfTest(HMI_Manager_HandleTypeDef *pHmi)
     st |= ST7796S_FillRectDMA(&pHmi->hLcd, 20U, 180U, (uint16_t)(w - 40U), (uint16_t)(h - 200U),
                               ST7796S_COLOR_DARKGREY, s_hmiDmaBuffer, sizeof(s_hmiDmaBuffer));
 
-    /* Marcador de esquina superior izquierda (Verde) y esquina inferior derecha (Amarillo) */
+    /* Marcadores en las 4 esquinas para calibracion visual del panel tactil */
     st |= ST7796S_FillRectDMA(&pHmi->hLcd, 0U, 0U, 16U, 16U,
                               ST7796S_COLOR_GREEN, s_hmiDmaBuffer, sizeof(s_hmiDmaBuffer));
+    st |= ST7796S_FillRectDMA(&pHmi->hLcd, (uint16_t)(w - 16U), 0U, 16U, 16U,
+                              ST7796S_COLOR_RED, s_hmiDmaBuffer, sizeof(s_hmiDmaBuffer));
+    st |= ST7796S_FillRectDMA(&pHmi->hLcd, 0U, (uint16_t)(h - 16U), 16U, 16U,
+                              ST7796S_COLOR_BLUE, s_hmiDmaBuffer, sizeof(s_hmiDmaBuffer));
     st |= ST7796S_FillRectDMA(&pHmi->hLcd, (uint16_t)(w - 16U), (uint16_t)(h - 16U), 16U, 16U,
                               ST7796S_COLOR_YELLOW, s_hmiDmaBuffer, sizeof(s_hmiDmaBuffer));
 
@@ -192,6 +364,10 @@ HMI_StatusTypeDef HMI_Manager_RunSelfTest(HMI_Manager_HandleTypeDef *pHmi)
 
     Console_Printf("[OK]    Patron visual DMA completado | Total IRQs DMA1/SPI1: %lu\r\n",
                    (unsigned long)pHmi->hLcd.dmaTxCount);
+    if (pHmi->hTouch.isInitialized)
+    {
+        Console_Printf("[HMI]   Toca la pantalla para verificar coordenadas y pintar marcadores...\r\n");
+    }
     Console_Printf("-----------------------------------------------------------\r\n\r\n");
 
     return HMI_OK;
