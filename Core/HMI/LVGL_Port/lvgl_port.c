@@ -45,7 +45,10 @@ static void disp_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px
     /* Esperar defensivamente si una transferencia previa aun estuviera cerrando */
     if (s_pHmi->hLcd.isDmaBusy)
     {
-        (void)ST7796S_WaitDmaComplete(&s_pHmi->hLcd, ST7796S_DMA_DEFAULT_TIMEOUT_MS);
+        if (ST7796S_WaitDmaComplete(&s_pHmi->hLcd, ST7796S_DMA_DEFAULT_TIMEOUT_MS) != ST7796S_OK)
+        {
+            s_flushInFly = false;
+        }
     }
 
     if (ST7796S_SetAddressWindow(&s_pHmi->hLcd,

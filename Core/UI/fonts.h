@@ -18,6 +18,9 @@ extern const lv_font_t ui_font_font_amiko_regular_14px;
 extern const lv_font_t ui_font_font_amiko_regular_12px;
 extern const lv_font_t ui_font_font_amiko_regular_10px;
 extern const lv_font_t ui_font_font_amiko_bold_24px;
+extern const lv_font_t ui_font_font_amiko_regular_18px;
+extern const lv_font_t ui_font_font_amiko_bold_14px;
+extern const lv_font_t ui_font_font_amiko_bold_10_px;
 
 #ifndef EXT_FONT_DESC_T
 #define EXT_FONT_DESC_T

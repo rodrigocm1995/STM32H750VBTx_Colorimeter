@@ -13,12 +13,16 @@ enum ScreensEnum {
     _SCREEN_ID_FIRST = 1,
     SCREEN_ID_HOME_SCREEN = 1,
     SCREEN_ID_REFLECTIVE_SCREEN = 2,
-    _SCREEN_ID_LAST = 2
+    SCREEN_ID_EMISSIVE_SCREEN = 3,
+    SCREEN_ID_SETTINGS_SCREEN = 4,
+    _SCREEN_ID_LAST = 4
 };
 
 typedef struct _objects_t {
     lv_obj_t *home_screen;
     lv_obj_t *reflective_screen;
+    lv_obj_t *emissive_screen;
+    lv_obj_t *settings_screen;
     lv_obj_t *obj0;
     lv_obj_t *ctn_home_header;
     lv_obj_t *header_lbl_title_1;
@@ -53,8 +57,6 @@ typedef struct _objects_t {
     lv_obj_t *obj1;
     lv_obj_t *obj2;
     lv_obj_t *header_ctn;
-    lv_obj_t *header_lbl_mode_title;
-    lv_obj_t *header_lbl_mode;
     lv_obj_t *header_lbl_range;
     lv_obj_t *header_lbl_range_title;
     lv_obj_t *header_lbl_title;
@@ -115,6 +117,112 @@ typedef struct _objects_t {
     lv_obj_t *lbl_btn_calib_k;
     lv_obj_t *btn_hold_live;
     lv_obj_t *lbl_btn_rst;
+    lv_obj_t *emi_header_ctn;
+    lv_obj_t *emi_header_lbl_mode_title;
+    lv_obj_t *emi_header_lbl_mode;
+    lv_obj_t *emi_header_lbl_range;
+    lv_obj_t *emi_header_lbl_range_title;
+    lv_obj_t *emi_header_lbl_title;
+    lv_obj_t *emi_header_badge_ready;
+    lv_obj_t *emi_card_color;
+    lv_obj_t *emi_red_srgb_value;
+    lv_obj_t *emi_red_color_value;
+    lv_obj_t *emi_bar_b;
+    lv_obj_t *emi_lbl_rgb_b;
+    lv_obj_t *emi_lbl_rgb_g;
+    lv_obj_t *emi_lbl_rgb_r;
+    lv_obj_t *emi_bar_g;
+    lv_obj_t *emi_bar_r;
+    lv_obj_t *emi_lbl_color_title;
+    lv_obj_t *emi_lbl_swatch_hex;
+    lv_obj_t *emi_swatch_box;
+    lv_obj_t *emi_green_color_value;
+    lv_obj_t *emi_blue_color_value;
+    lv_obj_t *emi_green_srgb_value;
+    lv_obj_t *emi_blue_srgb_value;
+    lv_obj_t *emi_card_luminance;
+    lv_obj_t *emi_lbl_lux_min;
+    lv_obj_t *emi_lbl_lux_min_value;
+    lv_obj_t *emi_lbl_lux_magnitude;
+    lv_obj_t *emi_lbl_lux_value;
+    lv_obj_t *emi_lbl_luminance_title;
+    lv_obj_t *emi_lbl_lux_max;
+    lv_obj_t *emi_lbl_lux_max_value;
+    lv_obj_t *emi_card_temperature;
+    lv_obj_t *emi_bar_cct_static;
+    lv_obj_t *emi_bar_cct_dynamic;
+    lv_obj_t *emi_lbl_temp_magnitude;
+    lv_obj_t *emi_lbl_temp_value;
+    lv_obj_t *emi_lbl_temp_title;
+    lv_obj_t *emi_lbl_temp_indicator1;
+    lv_obj_t *emi_lbl_temp_indicator2;
+    lv_obj_t *emi_lbl_temp_indicator3;
+    lv_obj_t *emi_card_cie;
+    lv_obj_t *emi_cnt_xyz;
+    lv_obj_t *emi_lbl_cie_x;
+    lv_obj_t *emi_lbl_cie_x_value;
+    lv_obj_t *emi_lbl_cie_y;
+    lv_obj_t *emi_lbl_cie_y_value;
+    lv_obj_t *emi_lbl_cie_z;
+    lv_obj_t *emi_lbl_cie_z_value;
+    lv_obj_t *emi_ctn_img_holder;
+    lv_obj_t *emi_img_cie_diagram;
+    lv_obj_t *emi_cursor_cie_dot;
+    lv_obj_t *emi_lbl_cie_title;
+    lv_obj_t *emi_footer_ctn;
+    lv_obj_t *emi_btn_go_to_home_screen;
+    lv_obj_t *emi_lbl_btn_calib;
+    lv_obj_t *emi_btn_toggle_mode;
+    lv_obj_t *emi_lbl_btn_mode;
+    lv_obj_t *emi_btn_hold_live;
+    lv_obj_t *emi_lbl_btn_live;
+    lv_obj_t *emi_btn_calib_white;
+    lv_obj_t *emi_lbl_btn_cal;
+    lv_obj_t *header_ctn_1;
+    lv_obj_t *header_lbl_diagnostig_title;
+    lv_obj_t *card_brillo;
+    lv_obj_t *lbl_min_brightness;
+    lv_obj_t *lbl_color_title_1;
+    lv_obj_t *lbl_brightness_value;
+    lv_obj_t *lbl_max_brightness;
+    lv_obj_t *slider_brightness;
+    lv_obj_t *card_diagnostico;
+    lv_obj_t *lbl_diagnostig_title;
+    lv_obj_t *lbl_mcu;
+    lv_obj_t *lbl_opt4048;
+    lv_obj_t *lbl_touch_driver;
+    lv_obj_t *lbl_ext_memory;
+    lv_obj_t *lbl_i2c_error;
+    lv_obj_t *lbl_opt4048_value;
+    lv_obj_t *lbl_touch_driver_value;
+    lv_obj_t *lbl_ext_memory_value;
+    lv_obj_t *lbl_i2c_error_value;
+    lv_obj_t *obj3;
+    lv_obj_t *heap_space_value;
+    lv_obj_t *bar_memory_space;
+    lv_obj_t *card_conv_time;
+    lv_obj_t *btn_conv_time_inc;
+    lv_obj_t *btn_conv_time_dec;
+    lv_obj_t *dropdown_conv_time;
+    lv_obj_t *lbl_conv_time_title;
+    lv_obj_t *lbl_ch_conv_time;
+    lv_obj_t *card_ccm_qspi;
+    lv_obj_t *btn_test_leds_1;
+    lv_obj_t *lbl_btn_test_button_1;
+    lv_obj_t *lbl_color_title_5;
+    lv_obj_t *lbl_i2c_error_1;
+    lv_obj_t *obj4;
+    lv_obj_t *obj5;
+    lv_obj_t *sw_ccm;
+    lv_obj_t *obj6;
+    lv_obj_t *card_black_white;
+    lv_obj_t *btn_test_leds;
+    lv_obj_t *lbl_btn_test_button;
+    lv_obj_t *lbl_white_value_lux;
+    lv_obj_t *lbl_black_value_lux;
+    lv_obj_t *lbl_tristimulus_white;
+    lv_obj_t *lbl_tristimulus_black;
+    lv_obj_t *lbl_mcu_value;
 } objects_t;
 
 extern objects_t objects;
@@ -124,6 +232,12 @@ void tick_screen_home_screen();
 
 void create_screen_reflective_screen();
 void tick_screen_reflective_screen();
+
+void create_screen_emissive_screen();
+void tick_screen_emissive_screen();
+
+void create_screen_settings_screen();
+void tick_screen_settings_screen();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);
