@@ -666,10 +666,20 @@ ST7796S_StatusTypeDef ST7796S_SetBacklight(ST7796S_HandleTypeDef *pLcd, uint8_t 
     if (pLcd->init.pHTimBl != NULL)
     {
         uint32_t period = __HAL_TIM_GET_AUTORELOAD(pLcd->init.pHTimBl);
-        uint32_t pulse  = (period * brightnessPercent) / 100U;
+        uint32_t pulse  = ((period + 1U) * brightnessPercent) / 100U;
+        if (pulse > period)
+        {
+            pulse = period;
+        }
 
         __HAL_TIM_SET_COMPARE(pLcd->init.pHTimBl, pLcd->init.channelBl, pulse);
-        HAL_TIM_PWM_Start(pLcd->init.pHTimBl, pLcd->init.channelBl);
+        if (!pLcd->isPwmStarted)
+        {
+            if (HAL_TIM_PWM_Start(pLcd->init.pHTimBl, pLcd->init.channelBl) == HAL_OK)
+            {
+                pLcd->isPwmStarted = true;
+            }
+        }
         return ST7796S_OK;
     }
 #endif

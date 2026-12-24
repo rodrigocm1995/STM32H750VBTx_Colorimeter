@@ -176,6 +176,7 @@ typedef struct
     volatile bool       hasDmaError;   /**< Bandera atómica de error DMA/SPI en última TX */
     volatile uint32_t   dmaTxCount;    /**< Contador de transferencias DMA completadas */
     bool                isBgr;         /**< true: orden BGR, false: orden RGB */
+    bool                isPwmStarted;  /**< true: canal TIM PWM backlight ya iniciado */
 } ST7796S_HandleTypeDef;
 
 /* ========================================================================== */

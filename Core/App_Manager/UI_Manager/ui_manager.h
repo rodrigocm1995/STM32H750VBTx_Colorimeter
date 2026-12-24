@@ -25,10 +25,16 @@ typedef struct
     const UIManager_InitTypeDef     *pInit;
     ColorMonitor_HandleTypeDef      *hColor;
     HMI_Manager_HandleTypeDef        hHmi;
+    enum ScreensEnum                 activeScreen;
+    OPT4048_SRGB_Mode_TypeDef        emiSrgbMode;
     uint32_t                         lastRefreshTick;
     uint32_t                         lastSampleCount;
+    uint32_t                         lastDiagTick;
+    uint8_t                          currentBrightness;
     bool                             isReady;
     bool                             isHold;
+    bool                             isEmiHold;
+    bool                             isLedTestOn;
 } UIManager_HandleTypeDef;
 
 Sensor_StatusTypeDef UIManager_Init(UIManager_HandleTypeDef *hUi, const UIManager_InitTypeDef *pInit);
